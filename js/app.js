@@ -1,4 +1,4 @@
-// 삼도네 가계부 — 화면 (Rev1.4)
+// 삼도네 가계부 — 화면 (Rev1.5)
 import * as C from './core.js';
 import * as P from './parse.js';
 import { loadDemo } from './demo.js';
@@ -6,6 +6,13 @@ import * as Sync from './sync.js';
 
 const { esc, won, num, md } = C;
 const $ = id => document.getElementById(id);
+/* Rev1.5 상시 규칙: 확대·축소 막기 (메뉴 고정), 대신 글자 크기 3단 (이 기기만) */
+const FS = { get() { try { return localStorage.getItem('sdb-fs') || 'm'; } catch { return 'm'; } }, set(v) { try { localStorage.setItem('sdb-fs', v); } catch { /* 무시 */ } document.documentElement.dataset.fs = v; } };
+document.documentElement.dataset.fs = FS.get();
+for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(ev, e => e.preventDefault(), { passive: false });
+document.addEventListener('touchmove', e => { if (e.touches && e.touches.length > 1) e.preventDefault(); }, { passive: false });
+let lastTouch = 0;
+document.addEventListener('touchend', e => { const n = Date.now(); if (n - lastTouch < 300 && !e.target.closest('input,select,textarea')) e.preventDefault(); lastTouch = n; }, { passive: false });
 const db = C.store.load();
 const st = {
   me: '', tab: 'home', ym: C.monthOf(C.todayStr()), view: 'all', per: null, pmode: 'pay', allocPer: null,
@@ -19,7 +26,7 @@ let tt;
 function toast(m) { const e = $('toast'); e.textContent = m; e.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => e.classList.remove('on'), 1800); }
 function save() { if (!C.store.save()) toast('저장 공간이 부족해요. 설정에서 백업 후 정리해 주세요'); scheduleSync(); }
 
-/* ---------- 시트 동기화 (Rev1.4) ---------- */
+/* ---------- 시트 동기화 (Rev1.5) ---------- */
 let syncTimer = null, syncing = false, syncAgain = false;
 function scheduleSync(ms = 3000) { if (!Sync.cfg.on || !st.me) return; clearTimeout(syncTimer); syncTimer = setTimeout(() => doSync(), ms); }
 async function doSync(manual = false) {
@@ -363,6 +370,9 @@ function set() {
   <label class="lbl">안 올리면 다음날 알림<input type="time" value="${esc(S.notifyTime)}" data-s="notifyTime"></label>
   <label class="lbl">카드 명세서 알림<select data-s="cardRemindDays">${[0, 1, 2, 3, 5].map(n => `<option value="${n}" ${+S.cardRemindDays === n ? 'selected' : ''}>명세서일 +${n}일</option>`).join('')}</select></label></div></div>
 
+  <div class="card"><div class="ct">화면 <span>이 폰에만 적용</span></div>
+  <div class="lbl">글자 크기</div><div class="seg m0 fsseg">${[['s', '작게'], ['m', '보통'], ['l', '크게']].map(([k, l]) => `<button data-fs="${k}" class="${FS.get() === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+  <div class="note">화면 확대·축소는 막아 두었어요 (위·아래 메뉴가 움직이지 않게). 글씨가 작으면 여기서 키워 주세요</div></div>
   ${syncCard()}
   <div class="card"><div class="ct">자료 관리 <span>${Sync.cfg.on ? '시트와 맞춤' : '지금은 이 폰 안에만 저장'}</span></div>
   <div class="note m0" style="margin-bottom:8px">${Sync.cfg.on ? '시트와 연결돼 있어요. 백업 파일은 만일을 위한 사본이에요 (동기화 키는 들어가지 않아요).' : '위 시트 동기화를 연결하면 두 사람 폰이 같은 자료를 봐요. 그 전까지는 백업 파일로 옮길 수 있어요.'}</div>
@@ -453,6 +463,7 @@ document.addEventListener('click', async e => {
   if (!t) return;
   const d = t.dataset;
   if (d.tab) { st.tab = d.tab; render(); scrollTo(0, 0); return; }
+  if (d.fs) { FS.set(d.fs); render(); toast({ s: '작은', m: '보통', l: '큰' }[d.fs] + ' 글자로 바꿨어요'); return; }
   if (d.cash) { st.cashSign = +d.cash; render(); return; }
   if (d.gty) { st.gty = d.gty; render(); return; }
   if (d.v !== undefined) { st.view = d.v; render(); return; }
