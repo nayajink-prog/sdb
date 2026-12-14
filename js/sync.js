@@ -1,4 +1,4 @@
-// 삼도네 가계부 — 구글시트 동기화 (Rev1.6)
+// 삼도네 가계부 — 구글시트 동기화 (Rev1.7)
 // 서버: apps-script/Code.gs · 규칙: docs/sync_Rev1.0.md
 // 웹앱 주소와 동기화 키는 이 기기 localStorage에만 둔다 (백업 파일·저장소에 들어가지 않음).
 // 바뀐 것 찾기: 마지막으로 시트와 맞춘 모습(snap)과 지금 자료를 비교한다.
@@ -40,7 +40,10 @@ export function tablesOf(db) {
   return t;
 }
 const sig = o => JSON.stringify(o, Object.keys(o).sort());
-function snapOf(tables) { const s = {}; for (const [n, rows] of Object.entries(tables)) { s[n] = {}; for (const r of rows) s[n][String(r[TABLES[n].pk])] = sig(r); } return s; }
+// snap 한 칸 = {s: 내용 서명, a: 그 줄의 시트 _at(마지막으로 본 시각)}. Rev1.7 이전 snap은 문자열(서명만)
+const sOf = e => typeof e === 'string' ? e : e?.s;
+const aOf = e => typeof e === 'string' ? '' : (e?.a || '');
+function snapOf(tables, atOf = () => '') { const s = {}; for (const [n, rows] of Object.entries(tables)) { s[n] = {}; for (const r of rows) { const id = String(r[TABLES[n].pk]); s[n][id] = { s: sig(r), a: atOf(n, id) }; } } return s; }
 
 /* 바뀐 것: snap에 없거나 다르면 보냄, snap에만 있으면 _del */
 export function diff(db, snap) {
@@ -48,8 +51,10 @@ export function diff(db, snap) {
   let n = 0;
   for (const [name, rows] of Object.entries(now)) {
     const pk = TABLES[name].pk, old = snap[name] || {}, seen = new Set(), list = [];
-    for (const r of rows) { const id = String(r[pk]); if (!id) continue; seen.add(id); if (old[id] !== sig(r)) list.push(r); }
-    for (const id of Object.keys(old)) if (!seen.has(id)) list.push({ [pk]: id, _del: 1 });
+    // _base: 이 줄을 마지막으로 본 시트 시각. 시트가 그 뒤에 고쳐졌으면 서버(Rev1.1)가 쓰지 않고 conflict로 돌려줌
+    const base = id => aOf(old[id]) ? { _base: aOf(old[id]) } : {};
+    for (const r of rows) { const id = String(r[pk]); if (!id) continue; seen.add(id); if (sOf(old[id]) !== sig(r)) list.push({ ...r, ...base(id) }); }
+    for (const id of Object.keys(old)) if (!seen.has(id)) list.push({ [pk]: id, _del: 1, ...base(id) });
     if (list.length) { changes[name] = list; n += list.length; }
   }
   return { changes, n, now };
@@ -122,35 +127,58 @@ export const ping = (f) => call({ op: 'ping' }, f);
 const minus2s = iso => new Date(new Date(iso).getTime() - 2000).toISOString();
 
 /* 한 번 맞추기: (처음이면 pull 먼저) → push → pull → 병합 */
+const rowOf = (n, r) => n === 'settings' ? { k: r.k, v: clean(r.v) } : n === 'allocs' ? { periodStart: r.periodStart, inc: clean(r.inc), items: r.items || {} } : n === 'payChecks' ? { payDate: r.payDate, bal: clean(r.bal), at: clean(r.at) } : project(n, fix(n, r));
+const atStr = v => v ? String(v) : '';
+
 export async function syncOnce(db, who, { fetchImpl } = {}) {
   const c = cfg.get();
   if (!c.url || !c.key) return { skipped: 'off' };
   if (db.demo) return { skipped: 'demo' };
-  let snap = ls.get(SNAP, null), pulled = 0, pushed = 0, dup = [];
+  let snap = ls.get(SNAP, null), pulled = 0, pushed = 0, dup = [], conflicts = 0;
   if (!c.since || !snap) { // 처음 연결
     const j = await call({ op: 'pull', since: '' }, fetchImpl);
     pulled += apply(db, j.tables, { sheetFirst: true });
-    snap = snapOf(j.tables ? Object.fromEntries(Object.entries(j.tables).map(([n, rows]) => [n, (rows || []).filter(r => !r._del).map(r => n === 'settings' ? { k: r.k, v: clean(r.v) } : n === 'allocs' ? { periodStart: r.periodStart, inc: clean(r.inc), items: r.items || {} } : n === 'payChecks' ? { payDate: r.payDate, bal: clean(r.bal), at: clean(r.at) } : project(n, fix(n, r)))])) : {});
+    const live = Object.fromEntries(Object.entries(j.tables || {}).filter(([n]) => TABLES[n]).map(([n, rows]) => [n, (rows || []).filter(r => !r._del)]));
+    const ats = {}; for (const [n, rows] of Object.entries(live)) { ats[n] = {}; for (const r of rows) ats[n][String(r[TABLES[n].pk])] = atStr(r._at); }
+    snap = snapOf(Object.fromEntries(Object.entries(live).map(([n, rows]) => [n, rows.map(r => rowOf(n, r))])), (n, id) => ats[n]?.[id] || '');
     cfg.set({ since: minus2s(j.now) });
   }
+  const ns = JSON.parse(JSON.stringify(snap)); // 다음 snap: 지금 것에서 시작해 보낸 줄·받은 줄만 고침
   const d = diff(db, snap);
+  let conf = {};
   if (d.n) {
     const j = await call({ op: 'push', who, changes: d.changes }, fetchImpl);
-    pushed = j.saved; dup = j.dup || [];
-    if (dup.length) { const ds = new Set(dup); db.tx = db.tx.filter(t => !ds.has(t.key)); } // 다른 폰이 먼저 올린 같은 거래
+    pushed = j.saved; dup = j.dup || []; conf = j.conflict || {};
+    const ds = new Set(dup);
+    if (dup.length) db.tx = db.tx.filter(t => !ds.has(t.key)); // 다른 폰이 먼저 올린 같은 거래
+    for (const [n, rows] of Object.entries(d.changes)) {
+      const pk = TABLES[n].pk, cs = new Set((conf[n] || []).map(String)); ns[n] ||= {};
+      conflicts += cs.size;
+      for (const r of rows) {
+        const id = String(r[pk]);
+        if (cs.has(id) || (n === 'tx' && r.key && ds.has(r.key))) continue; // 충돌·중복은 snap을 그대로 두고 시트 것을 받음
+        if (r._del) { delete ns[n][id]; continue; }
+        const { _base, ...row } = r;
+        ns[n][id] = { s: sig(row), a: atStr(j.now) };
+      }
+    }
   }
-  const j = await call({ op: 'pull', since: cfg.get().since || '' }, fetchImpl);
+  // 충돌이 있으면 시트 전체를 받아 시트 값을 따름 (손으로 고친 줄은 _at이 since보다 이를 수 있음)
+  const legacy = Object.values(snap).some(t => Object.values(t || {}).some(e => typeof e === 'string')); // Rev1.7 이전 snap: 한 번 전체를 받아 줄마다 시각을 채움
+  const j = await call({ op: 'pull', since: conflicts || legacy ? '' : (cfg.get().since || '') }, fetchImpl);
   pulled += apply(db, j.tables);
-  // 새 snap = 보낸 모습 + 받은 행 (맞추는 동안 고친 것은 다음 번에 보내도록 snap에 넣지 않음)
-  const ns = snapOf(d.now);
-  for (const t of dup) for (const [id, v] of Object.entries(ns.tx || {})) if (v.includes(JSON.stringify(t))) delete ns.tx[id];
   const after = tablesOf(db);
   for (const [n, rows] of Object.entries(j.tables || {})) {
     if (!TABLES[n]) continue;
     const pk = TABLES[n].pk; ns[n] ||= {};
-    for (const r of rows || []) { const id = String(r[pk]); if (r._del) { delete ns[n][id]; continue; } const cur = after[n].find(x => String(x[pk]) === id); if (cur) ns[n][id] = sig(cur); }
+    for (const r of rows || []) {
+      const id = String(r[pk]);
+      if (r._del) { delete ns[n][id]; continue; }
+      const cur = after[n].find(x => String(x[pk]) === id);
+      if (cur) ns[n][id] = { s: sig(cur), a: atStr(r._at) || aOf(ns[n][id]) };
+    }
   }
   cfg.set({ since: minus2s(j.now), last: new Date().toISOString(), err: '' });
   ls.set(SNAP, ns);
-  return { pushed, pulled, dup: dup.length };
+  return { pushed, pulled, dup: dup.length, conflicts };
 }

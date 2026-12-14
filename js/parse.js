@@ -1,4 +1,4 @@
-// 삼도네 가계부 — 은행·카드 파일 읽기 (Rev1.6)
+// 삼도네 가계부 — 은행·카드 파일 읽기 (Rev1.7)
 // 엑셀(xlsx·xls)·CSV·PDF를 받은 그대로 읽어 [{date,time,desc,memo,amt}]로 바꾼다.
 // amt: 들어온 돈 +, 나간 돈 -  (카드 명세서는 이용금액을 -로 바꾼다)
 import { norm, ymd, pad } from './core.js';
@@ -241,7 +241,7 @@ export function extractPdf(pdfRows, { isCard = false, year = 0 } = {}) {
     for (let j = di + 1; j < r.length; j++) {
       const s = r[j].s.replace(/\s/g, ''), cx = r[j].x + r[j].w / 2, f = cols ? near(cx) : null;
       if (/^\d{1,2}:\d{2}(:\d{2})?$/.test(s)) continue;
-      // 금액 칸 위치에 있으면 쉼표 없는 작은 수(0, 276)도 금액. 내용 칸의 '이자세금:40원' 같은 글자는 금액 아님 (Rev1.6)
+      // 금액 칸 위치에 있으면 쉼표 없는 작은 수(0, 276)도 금액. 내용 칸의 '이자세금:40원' 같은 글자는 금액 아님 (Rev1.7)
       const moneyCol = cols && ['amt', 'out', 'in', 'bal'].includes(f);
       if ((AMT_TOK.test(s) && (!cols || moneyCol)) || (moneyCol && /^[-+]?(\d{1,3}(,\d{3})+|\d+)원?$/.test(s))) amts.push({ v: parseAmt(s), x: cx, f });
       else if (f === 'type') type = r[j].s.trim();

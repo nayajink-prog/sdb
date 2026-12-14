@@ -1,5 +1,5 @@
-// 삼도네 가계부 — 데이터·계산 (Rev1.6)
-export const VER = 'Rev1.6';
+// 삼도네 가계부 — 데이터·계산 (Rev1.7)
+export const VER = 'Rev1.7';
 export const VER_DATE = '2026-12-14';
 
 /* ---------- 작은 도구 ---------- */
@@ -83,19 +83,40 @@ export function freshDB() {
 }
 
 /* ---------- 저장소 (지금은 이 기기 안. 3단계에서 구글시트 연결) ---------- */
-const KEY = 'sdb-v1', WHO = 'sdb-who';
+const KEY = 'sdb-v1', WHO = 'sdb-who', WN = 'sdb-wn';
+const sheetOn = () => { try { return !!JSON.parse(localStorage.getItem('sdb-sync') || '{}').url; } catch { return false; } };
+const readWn = () => { try { return localStorage.getItem(WN) || ''; } catch { return ''; } };
+// Rev1.7: 저장할 때마다 '쓰기 번호'를 남긴다. 다른 창(홈 화면 앱·브라우저 탭)이 쓴 것이 있으면 다시 읽어 옛 사본을 보내지 않게 한다
 export const store = {
-  db: null,
-  load() {
+  db: null, wn: '',
+  read() {
     let d = null;
     try { d = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { d = null; }
-    this.db = d && d.ver === 1 ? migrate(d) : freshDB();
-    return this.db;
+    return d && d.ver === 1 ? migrate(d) : freshDB();
   },
-  save() { try { localStorage.setItem(KEY, JSON.stringify(this.db)); return true; } catch { return false; } },
-  reset() { this.db = freshDB(); this.save(); },
+  load() { this.db = this.read(); this.wn = readWn(); return this.db; },
+  // 다른 창이 저장했으면 같은 객체 안을 새 내용으로 바꿔 넣는다 (app.js가 쥔 db 참조는 그대로)
+  refresh() {
+    const w = readWn();
+    if (!w || w === this.wn) return false;
+    const n = this.read();
+    for (const k of Object.keys(this.db)) delete this.db[k];
+    Object.assign(this.db, n);
+    this.wn = w;
+    return true;
+  },
+  save() {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(this.db));
+      this.wn = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      localStorage.setItem(WN, this.wn);
+      return true;
+    } catch { return false; }
+  },
+  reset() { const keep = this.db; for (const k of Object.keys(keep || {})) delete keep[k]; Object.assign(keep || (this.db = {}), freshDB()); this.save(); },
   get who() { try { return localStorage.getItem(WHO) || ''; } catch { return ''; } },
   set who(v) { try { v ? localStorage.setItem(WHO, v) : localStorage.removeItem(WHO); } catch { /* 무시 */ } },
+  KEY, WN,
 };
 function migrate(d) {
   const f = freshDB();
@@ -103,7 +124,8 @@ function migrate(d) {
   d.settings = { ...DEFAULT_SETTINGS, ...d.settings };
   // Rev1.3: 규칙 모양 {id, ord, kw, acct, dir, amt, cat, memo}
   d.rules.forEach((r, i) => { if (!r.id) r.id = 'r' + uid(); if (r.ord === undefined || r.ord === '') r.ord = i + 1; r.acct ??= '전체'; r.dir ??= '전체'; r.amt ??= ''; r.memo ??= ''; });
-  if (!d.cats.some(c => c.k === 'inspay')) d.cats.splice(2, 0, { k: 'inspay', n: '보험급여', g: '수입', b: 0 });
+  // Rev1.7: 시트에 연결된 뒤에는 기본 카테고리를 끼워 넣지 않는다 (시트 cats가 원본)
+  if (!sheetOn() && !d.cats.some(c => c.k === 'inspay')) d.cats.splice(2, 0, { k: 'inspay', n: '보험급여', g: '수입', b: 0 });
   return d;
 }
 
