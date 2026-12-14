@@ -1,5 +1,5 @@
-// 삼도네 가계부 — 데이터·계산 (Rev1.7)
-export const VER = 'Rev1.7';
+// 삼도네 가계부 — 데이터·계산 (Rev1.8)
+export const VER = 'Rev1.8';
 export const VER_DATE = '2026-12-14';
 
 /* ---------- 작은 도구 ---------- */
@@ -86,7 +86,7 @@ export function freshDB() {
 const KEY = 'sdb-v1', WHO = 'sdb-who', WN = 'sdb-wn';
 const sheetOn = () => { try { return !!JSON.parse(localStorage.getItem('sdb-sync') || '{}').url; } catch { return false; } };
 const readWn = () => { try { return localStorage.getItem(WN) || ''; } catch { return ''; } };
-// Rev1.7: 저장할 때마다 '쓰기 번호'를 남긴다. 다른 창(홈 화면 앱·브라우저 탭)이 쓴 것이 있으면 다시 읽어 옛 사본을 보내지 않게 한다
+// Rev1.8: 저장할 때마다 '쓰기 번호'를 남긴다. 다른 창(홈 화면 앱·브라우저 탭)이 쓴 것이 있으면 다시 읽어 옛 사본을 보내지 않게 한다
 export const store = {
   db: null, wn: '',
   read() {
@@ -124,7 +124,7 @@ function migrate(d) {
   d.settings = { ...DEFAULT_SETTINGS, ...d.settings };
   // Rev1.3: 규칙 모양 {id, ord, kw, acct, dir, amt, cat, memo}
   d.rules.forEach((r, i) => { if (!r.id) r.id = 'r' + uid(); if (r.ord === undefined || r.ord === '') r.ord = i + 1; r.acct ??= '전체'; r.dir ??= '전체'; r.amt ??= ''; r.memo ??= ''; });
-  // Rev1.7: 시트에 연결된 뒤에는 기본 카테고리를 끼워 넣지 않는다 (시트 cats가 원본)
+  // Rev1.8: 시트에 연결된 뒤에는 기본 카테고리를 끼워 넣지 않는다 (시트 cats가 원본)
   if (!sheetOn() && !d.cats.some(c => c.k === 'inspay')) d.cats.splice(2, 0, { k: 'inspay', n: '보험급여', g: '수입', b: 0 });
   return d;
 }
@@ -252,12 +252,28 @@ export function living(db, ym) {
 
 /* 급여월: 결산 시작일(기본 15일) ~ 다음 달 그 전날 */
 const dShift = (s, k) => { const d = new Date(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10) + k); return ymd(d.getFullYear(), d.getMonth() + 1, d.getDate()); };
-export function payPeriod(dateStr, sd = 15) {
-  const [y, m, d] = dateStr.split('-').map(Number);
-  const s = d >= Math.min(sd, dim(y, m)) ? { y, m } : addMonth(y, m, -1);
+// Rev1.8: 결산 시작일이 토·일이면 직전 금요일부터. 시작일 3일 전 안에 급여가 들어왔으면 그날부터 (공휴일 대비)
+let PAYDB = null;
+export const usePayDb = d => { PAYDB = d; };
+export const isPayCat = (db, k) => { const c = catOf(db, k); return !!c && c.g === '수입' && (k === 'salary' || /급여/.test(c.n)) && !IRREG(c); };
+export function payStart(y, m, sd = 15, db = PAYDB) {
+  const nominal = ymd(y, m, Math.min(sd, dim(y, m)));
+  if (sd === 1) return nominal;
+  const dow = new Date(y, m - 1, Math.min(sd, dim(y, m))).getDay();
+  let start = dow === 6 ? dShift(nominal, -1) : dow === 0 ? dShift(nominal, -2) : nominal;
+  if (db?.tx?.length) {
+    const lo = dShift(nominal, -3);
+    for (const t of db.tx) if (t.date >= lo && t.date < start && t.amt > 0 && isPayCat(db, t.cat)) start = t.date;
+  }
+  return start;
+}
+export function payPeriod(dateStr, sd = 15, db = PAYDB) {
+  const [y, m] = dateStr.split('-').map(Number);
+  const cur = payStart(y, m, sd, db);
+  const s = dateStr >= cur ? { y, m } : addMonth(y, m, -1);
   const n = addMonth(s.y, s.m, 1);
-  const start = ymd(s.y, s.m, Math.min(sd, dim(s.y, s.m)));
-  const end = dShift(ymd(n.y, n.m, Math.min(sd, dim(n.y, n.m))), -1);
+  const start = dateStr >= cur ? cur : payStart(s.y, s.m, sd, db);
+  const end = dShift(payStart(n.y, n.m, sd, db), -1);
   return { start, end, mode: 'pay', label: sd === 1 ? `${s.m}월` : `${s.m}월 급여월` };
 }
 export function calPeriod(dateStr) { const p = toPer(dateStr.slice(0, 7)); return { ...p, mode: 'cal', label: `${+dateStr.slice(5, 7)}월` }; }
@@ -294,7 +310,7 @@ export function allocPlan(db, per) {
     it('card', 2, `${pay.m}/${pay.d} 카드 결제액`, Math.max(soFar, last), `지금까지 ${won(soFar)} · 지난번 ${won(last)}`);
   }
   for (const c of db.cats.filter(c => c.g === '고정비')) { const v = +c.b || ps.byCat[c.k] || 0; if (v) it('fx:' + c.k, 3, c.n, v, c.b ? '예산' : '지난 급여월 실적'); }
-  const isPay = k => { const c = catOf(db, k); return c && c.g === '수입' && (k === 'salary' || /급여/.test(c.n)) && !IRREG(c); };
+  const isPay = k => isPayCat(db, k);
   const incDef = db.tx.filter(t => inPer(t, per) && isPay(t.cat)).reduce((a, t) => a + t.amt, 0) || db.tx.filter(t => inPer(t, prev) && isPay(t.cat)).reduce((a, t) => a + t.amt, 0);
   const inc = saved.inc ?? incDef;
   const used = items.reduce((a, i) => a + i.amt, 0), left = inc - used;

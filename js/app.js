@@ -1,4 +1,4 @@
-// 삼도네 가계부 — 화면 (Rev1.7)
+// 삼도네 가계부 — 화면 (Rev1.8)
 import * as C from './core.js';
 import * as P from './parse.js';
 import { loadDemo } from './demo.js';
@@ -6,7 +6,7 @@ import * as Sync from './sync.js';
 
 const { esc, won, num, md } = C;
 const $ = id => document.getElementById(id);
-/* Rev1.7 상시 규칙: 확대·축소 막기 (메뉴 고정), 대신 글자 크기 3단 (이 기기만) */
+/* Rev1.8 상시 규칙: 확대·축소 막기 (메뉴 고정), 대신 글자 크기 3단 (이 기기만) */
 const FS = { get() { try { return localStorage.getItem('sdb-fs') || 'm'; } catch { return 'm'; } }, set(v) { try { localStorage.setItem('sdb-fs', v); } catch { /* 무시 */ } document.documentElement.dataset.fs = v; } };
 document.documentElement.dataset.fs = FS.get();
 for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(ev, e => e.preventDefault(), { passive: false });
@@ -14,6 +14,7 @@ document.addEventListener('touchmove', e => { if (e.touches && e.touches.length 
 let lastTouch = 0;
 document.addEventListener('touchend', e => { const n = Date.now(); if (n - lastTouch < 300 && !e.target.closest('input,select,textarea')) e.preventDefault(); lastTouch = n; }, { passive: false });
 const db = C.store.load();
+C.usePayDb(db); // Rev1.8: 급여월 경계에 실제 급여일 반영 (store.refresh는 같은 객체를 고침)
 const st = {
   me: '', tab: 'home', ym: C.monthOf(C.todayStr()), view: 'all', per: null, pmode: 'pay', allocPer: null,
   pend: null,      // 올린 파일 미리보기
@@ -26,7 +27,7 @@ let tt;
 function toast(m) { const e = $('toast'); e.textContent = m; e.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => e.classList.remove('on'), 1800); }
 function save() { if (!C.store.save()) toast('저장 공간이 부족해요. 설정에서 백업 후 정리해 주세요'); scheduleSync(); }
 
-/* ---------- 시트 동기화 (Rev1.7) ---------- */
+/* ---------- 시트 동기화 (Rev1.8) ---------- */
 let syncTimer = null, syncing = false, syncAgain = false;
 function scheduleSync(ms = 3000) { if (!Sync.cfg.on || !st.me) return; clearTimeout(syncTimer); syncTimer = setTimeout(() => doSync(), ms); }
 async function doSync(manual = false) {
@@ -36,7 +37,7 @@ async function doSync(manual = false) {
   if (!navigator.onLine) { if (manual) toast('인터넷이 끊겨 있어요. 연결되면 다시 맞춰요'); return; }
   syncing = true; st.syncState = '맞추는 중…'; if (st.tab === 'set') render();
   try {
-    if (C.store.refresh()) render(); // Rev1.7: 다른 창이 저장한 최신 자료로 먼저 맞춤 (옛 사본을 보내지 않음)
+    if (C.store.refresh()) render(); // Rev1.8: 다른 창이 저장한 최신 자료로 먼저 맞춤 (옛 사본을 보내지 않음)
     const r = await Sync.syncOnce(db, st.me);
     C.store.save();
     st.syncState = '';
@@ -53,7 +54,7 @@ async function doSync(manual = false) {
   }
 }
 addEventListener('online', () => scheduleSync(500));
-// Rev1.7: 다른 창이 저장하면 이 창도 바로 새 자료로 바꿈
+// Rev1.8: 다른 창이 저장하면 이 창도 바로 새 자료로 바꿈
 addEventListener('storage', e => {
   if (e.key !== C.store.WN && e.key !== C.store.KEY) return;
   if (!C.store.refresh()) return;

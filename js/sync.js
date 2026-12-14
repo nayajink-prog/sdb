@@ -1,4 +1,4 @@
-// 삼도네 가계부 — 구글시트 동기화 (Rev1.7)
+// 삼도네 가계부 — 구글시트 동기화 (Rev1.8)
 // 서버: apps-script/Code.gs · 규칙: docs/sync_Rev1.0.md
 // 웹앱 주소와 동기화 키는 이 기기 localStorage에만 둔다 (백업 파일·저장소에 들어가지 않음).
 // 바뀐 것 찾기: 마지막으로 시트와 맞춘 모습(snap)과 지금 자료를 비교한다.
@@ -40,7 +40,7 @@ export function tablesOf(db) {
   return t;
 }
 const sig = o => JSON.stringify(o, Object.keys(o).sort());
-// snap 한 칸 = {s: 내용 서명, a: 그 줄의 시트 _at(마지막으로 본 시각)}. Rev1.7 이전 snap은 문자열(서명만)
+// snap 한 칸 = {s: 내용 서명, a: 그 줄의 시트 _at(마지막으로 본 시각)}. Rev1.8 이전 snap은 문자열(서명만)
 const sOf = e => typeof e === 'string' ? e : e?.s;
 const aOf = e => typeof e === 'string' ? '' : (e?.a || '');
 function snapOf(tables, atOf = () => '') { const s = {}; for (const [n, rows] of Object.entries(tables)) { s[n] = {}; for (const r of rows) { const id = String(r[TABLES[n].pk]); s[n][id] = { s: sig(r), a: atOf(n, id) }; } } return s; }
@@ -164,7 +164,7 @@ export async function syncOnce(db, who, { fetchImpl } = {}) {
     }
   }
   // 충돌이 있으면 시트 전체를 받아 시트 값을 따름 (손으로 고친 줄은 _at이 since보다 이를 수 있음)
-  const legacy = Object.values(snap).some(t => Object.values(t || {}).some(e => typeof e === 'string')); // Rev1.7 이전 snap: 한 번 전체를 받아 줄마다 시각을 채움
+  const legacy = Object.values(snap).some(t => Object.values(t || {}).some(e => typeof e === 'string')); // Rev1.8 이전 snap: 한 번 전체를 받아 줄마다 시각을 채움
   const j = await call({ op: 'pull', since: conflicts || legacy ? '' : (cfg.get().since || '') }, fetchImpl);
   pulled += apply(db, j.tables);
   const after = tablesOf(db);
