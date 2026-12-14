@@ -1,4 +1,4 @@
-/* 삼도네 가계부 Rev1.5 — 시안 Rev0.2 디자인 그대로 (흰 카드 · 파랑 하나 · 숫자는 고정폭) */
+/* 삼도네 가계부 Rev1.6 — 시안 Rev0.2 디자인 그대로 (흰 카드 · 파랑 하나 · 숫자는 고정폭) */
 :root{color-scheme:light dark;
  --bg:light-dark(#f5f7fa,#0c0e11);--sf:light-dark(#fff,#15181d);--sunk:light-dark(#eef1f5,#1c2026);
  --ink:light-dark(#111418,#eef1f4);--mu:light-dark(#4f5864,#a6aeb8);--mu2:light-dark(#8a96a6,#6b7684);--line:light-dark(#dfe3e8,#2b3038);
@@ -111,7 +111,7 @@ td .x{padding:2px 3px}td.m{font-size:12.5px}
 .rrow{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:6px;align-items:center;font-size:13px;padding:5px 0;border-bottom:1px solid var(--line)}
 .rrow .n{font-size:11.5px;text-align:right}
 .tag{display:inline-block;font-size:11px;background:var(--acs);color:var(--hd);border-radius:6px;padding:0 6px;margin-left:2px}
-/* Rev1.5 상시 규칙: 메뉴 고정·확대 막기·입력칸 16px 이상·글자 크기 3단 */
+/* Rev1.6 상시 규칙: 메뉴 고정·확대 막기·입력칸 16px 이상·글자 크기 3단 */
 input,select,textarea{font-size:16px!important}
 .app,.toast{zoom:var(--fs,1)}
 html[data-fs=s]{--fs:.92}html[data-fs=l]{--fs:1.12}

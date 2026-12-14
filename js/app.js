@@ -1,4 +1,4 @@
-// 삼도네 가계부 — 화면 (Rev1.5)
+// 삼도네 가계부 — 화면 (Rev1.6)
 import * as C from './core.js';
 import * as P from './parse.js';
 import { loadDemo } from './demo.js';
@@ -6,7 +6,7 @@ import * as Sync from './sync.js';
 
 const { esc, won, num, md } = C;
 const $ = id => document.getElementById(id);
-/* Rev1.5 상시 규칙: 확대·축소 막기 (메뉴 고정), 대신 글자 크기 3단 (이 기기만) */
+/* Rev1.6 상시 규칙: 확대·축소 막기 (메뉴 고정), 대신 글자 크기 3단 (이 기기만) */
 const FS = { get() { try { return localStorage.getItem('sdb-fs') || 'm'; } catch { return 'm'; } }, set(v) { try { localStorage.setItem('sdb-fs', v); } catch { /* 무시 */ } document.documentElement.dataset.fs = v; } };
 document.documentElement.dataset.fs = FS.get();
 for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(ev, e => e.preventDefault(), { passive: false });
@@ -26,7 +26,7 @@ let tt;
 function toast(m) { const e = $('toast'); e.textContent = m; e.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => e.classList.remove('on'), 1800); }
 function save() { if (!C.store.save()) toast('저장 공간이 부족해요. 설정에서 백업 후 정리해 주세요'); scheduleSync(); }
 
-/* ---------- 시트 동기화 (Rev1.5) ---------- */
+/* ---------- 시트 동기화 (Rev1.6) ---------- */
 let syncTimer = null, syncing = false, syncAgain = false;
 function scheduleSync(ms = 3000) { if (!Sync.cfg.on || !st.me) return; clearTimeout(syncTimer); syncTimer = setTimeout(() => doSync(), ms); }
 async function doSync(manual = false) {
