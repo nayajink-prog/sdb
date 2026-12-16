@@ -1,5 +1,5 @@
-// 삼도네 가계부 — 데이터·계산 (Rev1.8)
-export const VER = 'Rev1.8';
+// 삼도네 가계부 — 데이터·계산 (Rev1.9)
+export const VER = 'Rev1.9';
 export const VER_DATE = '2026-12-14';
 
 /* ---------- 작은 도구 ---------- */
@@ -318,6 +318,19 @@ export function allocPlan(db, per) {
   return { items, inc, incDef, used, left, weekly: left / weeks, done: items.filter(i => i.done).length };
 }
 const addMonthDate = (p, k) => { const a = addMonth(p.y, p.m, k); return { y: a.y, m: a.m, d: Math.min(p.d, dim(a.y, a.m)) }; };
+
+/* Rev1.9: 수입 예산 대비 — 항목별 예상(cats.b)·실제·차이. 비정기(보험급여 등)는 차이 계산에서 뺌 */
+export function incomePlan(db, per) {
+  const s = monthSum(db, per);
+  const got = {};
+  for (const t of db.tx) if (inPer(t, per) && groupOf(db, t.cat) === '수입') got[t.cat] = (got[t.cat] || 0) + t.amt;
+  const rows = db.cats.filter(c => c.g === '수입' && !IRREG(c) && ((+c.b || 0) > 0 || got[c.k]))
+    .map(c => { const b = +c.b || 0, a = got[c.k] || 0; return { k: c.k, n: c.n, b, a, diff: b ? a - b : null, wait: b > 0 && !a }; })
+    .sort((x, y) => y.b - x.b || y.a - x.a);
+  const exp = rows.reduce((t, r) => t + r.b, 0), act = rows.filter(r => r.b).reduce((t, r) => t + r.a, 0);
+  const spendBud = db.cats.filter(c => !['수입', '제외'].includes(c.g)).reduce((t, c) => t + (+c.b || 0), 0);
+  return { rows, exp, act, short: act - exp, irr: s.irr, budSur: spendBud ? exp - spendBud : null, sur: s.sur };
+}
 
 /* 주간 올리기: 월 00:00 ~ 일 마감(기본 21:00) */
 export function weekWindow(now = new Date(), st = DEFAULT_SETTINGS) {

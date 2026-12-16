@@ -1,4 +1,4 @@
-// 삼도네 가계부 — 예시 데이터 (Rev1.8). 화면 시험용 가짜 숫자다. 실제 가계 숫자와 무관하게 둥근 값만 쓴다.
+// 삼도네 가계부 — 예시 데이터 (Rev1.9). 화면 시험용 가짜 숫자다. 실제 가계 숫자와 무관하게 둥근 값만 쓴다.
 import { uid, ymd, addMonth, dim, txKey } from './core.js';
 
 // 예시용 월 예산 (가짜)
@@ -7,6 +7,10 @@ const DEMO_BUDGET = { shop: 200000, eat: 150000, mart: 200000, jeonju: 300000, m
 export function loadDemo(db, now = new Date()) {
   const y = now.getFullYear(), m = now.getMonth() + 1, today = now.getDate();
   for (const c of db.cats) if (DEMO_BUDGET[c.k] !== undefined) c.b = DEMO_BUDGET[c.k];
+  // Rev1.9 예시 수입 항목 (가짜 둥근 숫자)
+  for (const [k, n, b] of [['salary', '급여(본인)', 3000000], ['salary2', '급여(아내)', 600000], ['rent', '월세', 300000], ['child', '아동수당', 100000]]) {
+    const c = db.cats.find(x => x.k === k); if (c) { c.n = n; c.b = b; } else db.cats.splice(1, 0, { k, n, g: '수입', b });
+  }
   db.cards = [
     { id: 'demo-c1', name: '예시카드A', owner: 'p1', payDay: 1, ps: { m: -1, d: 1 }, pe: { m: -1, d: 31 }, stmtDay: 8 },
     { id: 'demo-c2', name: '예시카드B', owner: 'p2', payDay: 1, ps: { m: -1, d: 1 }, pe: { m: -1, d: 31 }, stmtDay: 8 },
@@ -19,7 +23,7 @@ export function loadDemo(db, now = new Date()) {
   for (let k = -2; k <= 0; k++) {
     const mm = addMonth(y, m, k), last = k === 0 ? today : 31, f = k === 0 ? 1 : 1 + (k + 2) * 0.3;
     const P = [
-      [15, '급여(예시)', 'p1', 'salary', 3000000], [15, '급여(예시)', 'p2', 'salary', 500000],
+      [15, '급여(예시)', 'p1', 'salary', 3000000], [15, '급여(예시)', 'p2', 'salary2', 500000], [15, '아동수당(예시)', 'p2', 'child', 100000], [16, '보험금(예시)', 'p2', 'inspay', 200000],
       [1, '관리비(예시)', 'p1', 'house', -200000], [3, '통신요금(예시)', 'p1', 'tel', -80000], [5, '보험료(예시)', 'p2', 'ins', -150000],
       [10, '할부금(예시)', 'p1', 'loan', -300000], [12, '학원비(예시)', 'p2', 'edu', -200000],
       [2, '쿠팡', 'p2', 'shop', -50000 * f, 'demo-c2'], [3, '예시소아과', 'p2', 'med', -10000, 'demo-c2'], [4, '배달의민족', 'p2', 'eat', -30000 * f, 'demo-c2'],

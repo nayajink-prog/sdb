@@ -1,4 +1,4 @@
-// 삼도네 가계부 — 화면 (Rev1.8)
+// 삼도네 가계부 — 화면 (Rev1.9)
 import * as C from './core.js';
 import * as P from './parse.js';
 import { loadDemo } from './demo.js';
@@ -113,6 +113,7 @@ function home() {
   <div class="card"><div class="ct">이번 급여월 수지 <span>들어온 돈 − 나간 돈</span></div>
   <div class="kpi"><div><small>수입${s.irr ? ` <em class="mu">+비정기 ${won(s.irr)}</em>` : ''}</small><span class="n">${won(s.inc)}</span></div><div><small>지출</small><span class="n">${won(s.exp)}</span></div><div><small>잉여</small><span class="n ${s.sur >= 0 ? 'pos' : 'neg'}">${s.sur >= 0 ? '+' : ''}${won(s.sur)}</span></div></div>
   <div class="ln"><span>고정비 ${s.inc ? Math.round(s.fixed / s.inc * 100) : 0}% · 생활비 ${won(L.sp)}</span><span class="chip ${saveRate >= 10 ? 'ok' : 'wait'}">저축률 ${saveRate}%</span></div></div>
+  ${incomeCard(ym)}
   <div class="card"><div class="ct">생활비 남은 돈 <span>예산 ${won(L.bud)}</span></div>
   <div class="split"><span class="n big ${L.left < 0 && L.bud ? 'neg' : ''}">${L.bud ? won(L.left) : '사용 ' + won(L.sp)}</span><span class="mu">${!L.bud ? '설정에서 생활비 예산을 넣어 주세요' : L.left > 0 ? `하루 ${won(Math.max(0, Math.floor(L.left / days / 1000) * 1000))}씩 쓸 수 있어요` : '예산을 넘었어요'}</span></div>
   <div class="bar"><i style="width:${L.bud ? Math.min(100, L.sp / L.bud * 100).toFixed(0) : 0}%;background:${barc(L.bud ? L.sp / L.bud : 0)}"></i></div>
@@ -143,6 +144,7 @@ function settleCard(now) {
   return `<div class="card settle"><div class="ct">📋 ${per.label} 결산 <span>${C.perLabel(per)}</span></div>
   <div class="kpi"><div><small>수입</small><span class="n">${won(s.inc)}</span></div><div><small>지출</small><span class="n">${won(s.exp)}</span></div><div><small>잉여</small><span class="n ${s.sur >= 0 ? 'pos' : 'neg'}">${s.sur >= 0 ? '+' : ''}${won(s.sur)}</span></div></div>
   <div class="ln"><span>생활비 ${won(L.sp)} / ${won(L.bud)}</span><span class="chip ${L.sp > L.bud ? 'late' : 'ok'}">${L.bud ? Math.round(L.sp / L.bud * 100) : 0}%</span></div>
+  ${(() => { const ip = C.incomePlan(db, per); if (ip.budSur === null) return ''; const g = ip.sur - ip.budSur; return `<div class="ln"><span>예산 기준 잉여 ${ip.budSur >= 0 ? '+' : ''}${won(ip.budSur)} 대비</span><b class="n navy">${g >= 0 ? '+' : '−'}${won(Math.abs(g))}</b></div>`; })()}
   ${over.length ? `<div class="note">예산 넘은 곳: ${esc(over.join(', '))}</div>` : ''}
   ${db.overdue.length ? `<div class="ln"><span>연체 남은 것</span><span class="n ${o.left ? 'neg' : 'pos'}">${o.left ? won(o.left) + ` · ${o.n}건` : '0원 🎉'}</span></div>` : ''}
   <button class="btn s sm" style="margin-top:10px" data-act="seePer" data-ps="${per.start}">지출에서 자세히</button></div>`;
@@ -165,6 +167,18 @@ function allocCard(now) {
   if (dd > 10) return ''; // 급여월 첫 열흘만 홈에 (목표·지출에서 언제든 열 수 있음)
   return `<button class="card alloc" data-act="openAlloc"><div class="ct">💸 ${per.label} 급여 배분 <span>${a.items.length ? `${a.done}/${a.items.length} 완료` : '열기'}</span></div>
   <div class="split"><span class="mu">① 연체 → ② 카드 → ③ 고정 → ④ 생활비</span><span class="n ${a.left < 0 ? 'neg' : ''}">생활비 ${won(a.left)}</span></div></button>`;
+}
+/* Rev1.9: 수입 카드 — 항목별 예상/실제/차이. 강조는 네이비 하나만 (신호등 색·이모지 없음) */
+function incomeCard(per) {
+  const ip = C.incomePlan(db, per);
+  if (!ip.rows.length && !ip.irr) return '';
+  const diffTxt = r => r.b === 0 ? '<span class="mu">예산 없음</span>' : r.wait ? '<span class="mu">입금 전</span>' : r.diff < 0 ? `<b class="navy">−${won(-r.diff)} 적게 들어옴</b>` : r.diff > 0 ? `<span class="navy">+${won(r.diff)} 더 들어옴</span>` : '<span class="mu">예상대로</span>';
+  return `<div class="card inc"><div class="ct">수입 예산 대비 <span>예상 ${won(ip.exp)} · 실제 ${won(ip.act)}</span></div>
+  <div class="scroll"><table class="itab"><tr><th>항목</th><th class="r">예상</th><th class="r">실제</th><th>차이</th></tr>
+  ${ip.rows.map(r => `<tr><td>${esc(r.n)}</td><td class="m">${r.b ? num(r.b) : '-'}</td><td class="m">${r.a ? num(r.a) : '-'}</td><td>${diffTxt(r)}</td></tr>`).join('')}
+  <tr class="tot"><td>합계</td><td class="m">${num(ip.exp)}</td><td class="m">${num(ip.act)}</td><td>${ip.short < 0 ? `<b class="navy">−${won(-ip.short)} 적게 들어옴</b>` : ip.short > 0 ? `<span class="navy">+${won(ip.short)}</span>` : '<span class="mu">예상대로</span>'}</td></tr></table></div>
+  ${ip.irr ? `<div class="note">+비정기 ${won(ip.irr)} (보험급여 등, 예산 비교에서 뺌)</div>` : ''}
+  ${ip.rows.some(r => r.wait) ? `<div class="note">입금 전 항목은 들어오면 저절로 바뀌어요</div>` : ''}</div>`;
 }
 function gline(g, ym) {
   const { cur, p } = C.goalProgress(db, g, ym);
