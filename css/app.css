@@ -1,4 +1,4 @@
-/* 삼도네 가계부 Rev1.9 — 시안 Rev0.2 디자인 그대로 (흰 카드 · 파랑 하나 · 숫자는 고정폭) */
+/* 삼도네 가계부 Rev2.0 — 시안 Rev0.2 디자인 그대로 (흰 카드 · 파랑 하나 · 숫자는 고정폭) */
 :root{color-scheme:light dark;
  --bg:light-dark(#f5f7fa,#0c0e11);--sf:light-dark(#fff,#15181d);--sunk:light-dark(#eef1f5,#1c2026);
  --ink:light-dark(#111418,#eef1f4);--mu:light-dark(#4f5864,#a6aeb8);--mu2:light-dark(#8a96a6,#6b7684);--line:light-dark(#dfe3e8,#2b3038);
@@ -25,7 +25,7 @@ h1{font-size:21px;margin:2px 2px}.hs{font-size:13px;color:var(--mu);margin:0 2px
 .kpi small{display:block;font-size:12px;color:var(--mu)}
 .n{font-family:"IBM Plex Mono",ui-monospace,monospace;font-weight:600;white-space:nowrap}
 .kpi .n{font-size:18px}.big{font-size:26px}
-.pos{color:var(--good)}.neg{color:var(--bad)}.mu{color:var(--mu)}.warnt{color:var(--warn);font-weight:600}
+.pos{color:var(--hd);font-weight:700}.neg{color:var(--hd);font-weight:700}.mu{color:var(--mu)}.warnt{color:var(--warn);font-weight:600}
 em{font-style:normal;font-size:12px}
 .split{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}.split .mu{font-size:13px}
 .bar{height:9px;background:var(--sunk);border-radius:6px;overflow:hidden;margin:6px 0 2px}.bar i{display:block;height:100%;border-radius:6px;background:var(--ac);transition:width .4s}
@@ -123,3 +123,22 @@ html[data-fs=s] input,html[data-fs=s] select,html[data-fs=s] textarea{zoom:1.087
 .navy{color:var(--hd)}b.navy{font-weight:700}
 .itab td,.itab th{padding:5px 6px}.itab td.m{font-size:12.5px}
 .itab tr.tot td{border-top:1.5px solid var(--hd);border-bottom:0;font-weight:600;color:var(--hd)}
+/* Rev2.0 상시 규칙: 이모지·신호등 색 없음, 강조는 네이비 하나
+   (예외로 남긴 것: 수지·결산의 잉여 +초록/−빨강, 거래 표의 들어온 돈 +초록 — 사용자 결정 대기) */
+.ic{width:17px;height:17px;flex:none;vertical-align:-3px;color:var(--hd)}
+.cti{display:inline-flex;align-items:center;gap:6px}
+.ok,.wait{background:var(--sunk);color:var(--mu)}
+.late{background:var(--acs);color:var(--hd);font-weight:700}
+.warnt{color:var(--hd);font-weight:700}
+.banner{background:var(--acs);border-color:color-mix(in srgb,var(--hd) 25%,var(--line));color:var(--hd)}
+.warnc{border-color:color-mix(in srgb,var(--hd) 45%,var(--line));background:var(--acs)}
+select.q{border-color:var(--hd);background:var(--acs);color:var(--hd)}
+.sample{color:var(--mu);background:var(--sunk)}
+tr.hl td{background:var(--acs)}
+.x:hover{color:var(--hd);background:var(--acs)}
+.btn.dang{color:var(--hd);border-color:var(--hd)}
+.odc,.total{border-color:color-mix(in srgb,var(--hd) 35%,var(--line))}
+.ck.on{background:var(--hd);border-color:var(--hd)}
+.drop b.cti{justify-content:center;display:flex}
+.ct .cti,.ct .cti span{font-size:inherit;font-weight:inherit;color:inherit;text-align:left}
+.ln b.n,b.n{font-weight:700}

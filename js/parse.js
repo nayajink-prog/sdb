@@ -1,4 +1,4 @@
-// 삼도네 가계부 — 은행·카드 파일 읽기 (Rev1.9)
+// 삼도네 가계부 — 은행·카드 파일 읽기 (Rev2.0)
 // 엑셀(xlsx·xls)·CSV·PDF를 받은 그대로 읽어 [{date,time,desc,memo,amt}]로 바꾼다.
 // amt: 들어온 돈 +, 나간 돈 -  (카드 명세서는 이용금액을 -로 바꾼다)
 import { norm, ymd, pad } from './core.js';

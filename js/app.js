@@ -1,4 +1,4 @@
-// 삼도네 가계부 — 화면 (Rev1.9)
+// 삼도네 가계부 — 화면 (Rev2.0)
 import * as C from './core.js';
 import * as P from './parse.js';
 import { loadDemo } from './demo.js';
@@ -70,9 +70,18 @@ const ICONS = {
   set: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12l2-1-1-3-2 .3-1.5-1.5L17 5l-3-1-1 2h-2l-1-2-3 1 .5 2L6 8.5 4 8l-1 3 2 1v1l-2 1 1 3 2-.3 1.5 1.5L7 19l3 1 1-2h2l1 2 3-1-.5-2 1.5-1.5 2 .3 1-3-2-1z',
 };
 const SD = () => db.settings.settleDay || 15;
+// Rev2.0: 이모지 대신 선 아이콘 (하단 탭과 같은 굵기 1.8)
+const IC = {
+  clip: 'M9 3h6v3H9zM8 4.5H5V21h14V4.5h-3M8 11h8M8 15h8M8 19h5', tag: 'M3 3h8l10 10-8 8L3 11zM7.5 7.5h.01',
+  card: 'M3 6h18v12H3zM3 10h18M7 15h3', target: 'M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zm0-5a4 4 0 1 1 0-8 4 4 0 0 1 0 8zm0-3a1 1 0 1 0 0-2',
+  alert: 'M12 3l10 18H2zM12 10v5M12 18h.01', wallet: 'M3 7h17v13H3zM3 7l13-4v4M16 14h.01', cut: 'M6 9a3 3 0 1 0 0-.01M6 21a3 3 0 1 0 0-.01M8.5 7.5L20 18M8.5 16.5L20 6',
+  save: 'M4 10h16v10H4zM2 6h20v4H2zM12 6v14', bank: 'M3 10l9-6 9 6M5 10v8M10 10v8M14 10v8M19 10v8M3 20h18', lock: 'M6 11h12v10H6zM8 11V8a4 4 0 0 1 8 0v3',
+  sync: 'M20 12a8 8 0 0 1-14.5 4.5M4 12A8 8 0 0 1 18.5 7.5M19 3v5h-5M5 21v-5h5', up: 'M12 16V4m0 0l-5 5m5-5l5 5M4 20h16', check: 'M5 12l5 5 9-10',
+};
+const ic = k => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${IC[k]}"/></svg>`;
 const TABS = [['home', '홈'], ['up', '올리기'], ['sp', '지출'], ['goal', '목표'], ['set', '설정']];
 const DOW = ['일', '월', '화', '수', '목', '금', '토'];
-const barc = p => p >= 1 ? 'var(--bad)' : p >= .8 ? 'var(--warnbar)' : 'var(--good)';
+const barc = p => p >= 1 ? 'var(--hd)' : 'var(--ac)'; // Rev2.0: 넘으면 짙은 네이비, 아니면 파랑 (신호등 색 없음)
 const meter = (label, s, b, sub = '') => {
   const p = b ? s / b : 0;
   return `<div class="ln"><span>${esc(label)}${sub}</span><span class="n">${won(s)}${b ? ' / ' + won(b) : ''}</span></div><div class="bar"><i style="width:${b ? Math.min(100, p * 100).toFixed(0) : 0}%;background:${barc(p)}"></i></div>`;
@@ -108,30 +117,30 @@ function home() {
   const saveRate = s.inc ? Math.round(s.sur / s.inc * 100) : 0;
   return `<h1>${ym.label} 가계 상황</h1><div class="hs">${C.perLabel(ym)} · 남은 날 ${days}일 · ${esc(whoName(st.me))} 접속</div>
   ${settleCard(now)}${payCheckCard(now)}${allocCard(now)}
-  ${!db.tx.length ? `<div class="card hint"><b>처음이시죠?</b> 아래 ⬆️ 올리기에서 은행·카드 파일을 올리거나 현금 지출을 적으면 여기 숫자가 채워져요.<div class="rowx" style="margin-top:8px"><button class="btn" data-tab="up">올리기로 가기</button><button class="btn s" data-act="demo">예시로 둘러보기</button></div></div>` : ''}
-  ${unc ? `<button class="card banner" data-tab="up"><span>🏷️ 미분류 <b>${unc}건</b>이 있어요</span><span>정리하기 ›</span></button>` : ''}
+  ${!db.tx.length ? `<div class="card hint"><b>처음이시죠?</b> 아래 올리기 탭에서 은행·카드 파일을 올리거나 현금 지출을 적으면 여기 숫자가 채워져요.<div class="rowx" style="margin-top:8px"><button class="btn" data-tab="up">올리기로 가기</button><button class="btn s" data-act="demo">예시로 둘러보기</button></div></div>` : ''}
+  ${unc ? `<button class="card banner" data-tab="up"><span class="cti">${ic('tag')}<span>미분류 <b>${unc}건</b>이 있어요</span></span><span>정리하기 ›</span></button>` : ''}
   <div class="card"><div class="ct">이번 급여월 수지 <span>들어온 돈 − 나간 돈</span></div>
   <div class="kpi"><div><small>수입${s.irr ? ` <em class="mu">+비정기 ${won(s.irr)}</em>` : ''}</small><span class="n">${won(s.inc)}</span></div><div><small>지출</small><span class="n">${won(s.exp)}</span></div><div><small>잉여</small><span class="n ${s.sur >= 0 ? 'pos' : 'neg'}">${s.sur >= 0 ? '+' : ''}${won(s.sur)}</span></div></div>
   <div class="ln"><span>고정비 ${s.inc ? Math.round(s.fixed / s.inc * 100) : 0}% · 생활비 ${won(L.sp)}</span><span class="chip ${saveRate >= 10 ? 'ok' : 'wait'}">저축률 ${saveRate}%</span></div></div>
   ${incomeCard(ym)}
   <div class="card"><div class="ct">생활비 남은 돈 <span>예산 ${won(L.bud)}</span></div>
-  <div class="split"><span class="n big ${L.left < 0 && L.bud ? 'neg' : ''}">${L.bud ? won(L.left) : '사용 ' + won(L.sp)}</span><span class="mu">${!L.bud ? '설정에서 생활비 예산을 넣어 주세요' : L.left > 0 ? `하루 ${won(Math.max(0, Math.floor(L.left / days / 1000) * 1000))}씩 쓸 수 있어요` : '예산을 넘었어요'}</span></div>
+  <div class="split"><span class="n big ${L.left < 0 && L.bud ? 'navy' : ''}">${L.bud ? won(L.left) : '사용 ' + won(L.sp)}</span><span class="mu">${!L.bud ? '설정에서 생활비 예산을 넣어 주세요' : L.left > 0 ? `하루 ${won(Math.max(0, Math.floor(L.left / days / 1000) * 1000))}씩 쓸 수 있어요` : '예산을 넘었어요'}</span></div>
   <div class="bar"><i style="width:${L.bud ? Math.min(100, L.sp / L.bud * 100).toFixed(0) : 0}%;background:${barc(L.bud ? L.sp / L.bud : 0)}"></i></div>
   ${top.map(x => meter(x.c.n, x.v, x.c.b)).join('')}</div>
-  <div class="card"><div class="ct">💳 다음 카드 결제 <span>${due.lines.length ? `${due.lines[0].pay.m}/${due.lines[0].pay.d}(${DOW[new Date(due.lines[0].pay.y, due.lines[0].pay.m - 1, due.lines[0].pay.d).getDay()]})` : '매월 1일'}</span></div>
+  <div class="card"><div class="ct"><span class="cti">${ic('card')}다음 카드 결제</span> <span>${due.lines.length ? `${due.lines[0].pay.m}/${due.lines[0].pay.d}(${DOW[new Date(due.lines[0].pay.y, due.lines[0].pay.m - 1, due.lines[0].pay.d).getDay()]})` : '매월 1일'}</span></div>
   ${due.lines.length ? `<div class="split"><span class="n big">${won(due.total)}</span><span class="mu">${due.lines.some(l => l.open) ? '이용기간 진행 중 · 더 늘 수 있어요' : '이용기간 끝남 · 확정'}</span></div>
   ${due.lines.map(l => `<div class="ln"><span>${esc(l.c.name || '이름 없는 카드')} <em class="mu">${esc(whoName(l.c.owner))} · ${md(l.per.start)}~${md(l.per.end)}</em></span><span class="n">${won(l.amt)}</span></div>`).join('')}`
     : `<div class="mu" style="font-size:13px">카드를 등록하면 1일에 나갈 금액을 미리 보여 드려요.</div><button class="btn s" style="margin-top:8px" data-act="goCards">카드 등록하기</button>`}</div>
   <div class="card"><div class="ct">이번 주 올리기 <span>마감 ${DOW[db.settings.deadlineDay]}요일 ${esc(db.settings.deadlineTime)}</span></div><div class="up">
-  ${ws.map(w => `<b>${esc(w.p.name)}</b><span>${w.last ? esc(w.last.src || w.last.file) + (w.n > 1 ? ` 외 ${w.n - 1}` : '') : '아직 안 올렸어요'}</span><span class="chip ${w.st}">${w.st === 'ok' ? '✅ ' + md(C.localYmd(w.last.at)) : w.st === 'wait' ? '⏳ 대기' : '❗ 지남'}</span>`).join('')}</div>
+  ${ws.map(w => `<b>${esc(w.p.name)}</b><span>${w.last ? esc(w.last.src || w.last.file) + (w.n > 1 ? ` 외 ${w.n - 1}` : '') : '아직 안 올렸어요'}</span><span class="chip ${w.st}">${w.st === 'ok' ? md(C.localYmd(w.last.at)) + ' 올림' : w.st === 'wait' ? '대기' : '지남'}</span>`).join('')}</div>
   <div class="note">안 올린 사람에게만 ${DOW[(db.settings.deadlineDay + 1) % 7]}요일 ${esc(db.settings.notifyTime)} 알림 · 알림 연결은 5단계</div></div>
-  <div class="card"><div class="ct">🎯 목표 <span>${db.goals.length}개</span></div>
+  <div class="card"><div class="ct"><span class="cti">${ic('target')}목표</span><span>${db.goals.length}개</span></div>
   ${odLine()}${goals.length ? goals.map(g => gline(g, ym)).join('') : db.overdue.length ? '' : `<div class="mu" style="font-size:13px">목표 탭에서 모으기·줄이기·갚기 목표를 추가해 보세요.</div>`}</div>`;
 }
 function odLine() {
   if (!db.overdue.length) return '';
   const o = C.odSum(db);
-  return `<div class="ln"><span>🚨 연체 0 만들기</span><span class="n">${o.left ? won(o.left) + ' 남음' : '완료 🎉'}</span></div><div class="bar"><i style="width:${(o.p * 100).toFixed(0)}%;background:var(--bad)"></i></div>`;
+  return `<div class="ln"><span>연체 0 만들기</span><span class="n">${o.left ? won(o.left) + ' 남음' : '완료'}</span></div><div class="bar"><i style="width:${(o.p * 100).toFixed(0)}%;background:var(--hd)"></i></div>`;
 }
 /* 14일 결산 · 15일 급여 배분 · 말일 결제 점검 (홈 카드) */
 function settleCard(now) {
@@ -141,12 +150,12 @@ function settleCard(now) {
   if (!last && !justStarted) return '';
   const per = last ? cur : C.shiftPeriod(cur, -1, sd), L = C.living(db, per), s = L.s, o = C.odSum(db);
   const over = L.cats.filter(c => c.b && (s.byCat[c.k] || 0) > c.b).map(c => c.n);
-  return `<div class="card settle"><div class="ct">📋 ${per.label} 결산 <span>${C.perLabel(per)}</span></div>
+  return `<div class="card settle"><div class="ct"><span class="cti">${ic('clip')}${per.label} 결산</span> <span>${C.perLabel(per)}</span></div>
   <div class="kpi"><div><small>수입</small><span class="n">${won(s.inc)}</span></div><div><small>지출</small><span class="n">${won(s.exp)}</span></div><div><small>잉여</small><span class="n ${s.sur >= 0 ? 'pos' : 'neg'}">${s.sur >= 0 ? '+' : ''}${won(s.sur)}</span></div></div>
   <div class="ln"><span>생활비 ${won(L.sp)} / ${won(L.bud)}</span><span class="chip ${L.sp > L.bud ? 'late' : 'ok'}">${L.bud ? Math.round(L.sp / L.bud * 100) : 0}%</span></div>
   ${(() => { const ip = C.incomePlan(db, per); if (ip.budSur === null) return ''; const g = ip.sur - ip.budSur; return `<div class="ln"><span>예산 기준 잉여 ${ip.budSur >= 0 ? '+' : ''}${won(ip.budSur)} 대비</span><b class="n navy">${g >= 0 ? '+' : '−'}${won(Math.abs(g))}</b></div>`; })()}
   ${over.length ? `<div class="note">예산 넘은 곳: ${esc(over.join(', '))}</div>` : ''}
-  ${db.overdue.length ? `<div class="ln"><span>연체 남은 것</span><span class="n ${o.left ? 'neg' : 'pos'}">${o.left ? won(o.left) + ` · ${o.n}건` : '0원 🎉'}</span></div>` : ''}
+  ${db.overdue.length ? `<div class="ln"><span>연체 남은 것</span><b class="n navy">${o.left ? won(o.left) + ` · ${o.n}건` : '0원'}</b></div>` : ''}
   <button class="btn s sm" style="margin-top:10px" data-act="seePer" data-ps="${per.start}">지출에서 자세히</button></div>`;
 }
 function payCheckCard(now) {
@@ -156,7 +165,7 @@ function payCheckCard(now) {
   const pay = C.nextPayDate(1, now), key = C.ymd(pay.y, pay.m, pay.d);
   const due = C.cardDue(db, now).total, bal = db.payChecks[key]?.bal;
   const r = bal !== undefined && due ? bal / due : null;
-  return `<div class="card ${r !== null && r < 1 ? 'warnc' : ''}"><div class="ct">💳 ${pay.m}/${pay.d} 카드 결제 점검 <span>${d === 1 ? '오늘 결제' : '결제 통장 잔액 확인'}</span></div>
+  return `<div class="card ${r !== null && r < 1 ? 'warnc' : ''}"><div class="ct"><span class="cti">${ic('card')}${pay.m}/${pay.d} 카드 결제 점검</span> <span>${d === 1 ? '오늘 결제' : '결제 통장 잔액 확인'}</span></div>
   <div class="ln m2"><span>결제 예정</span><span class="n">${won(due)}</span></div>
   <form class="rowx" id="paychk" data-key="${key}" style="margin-top:8px"><input id="pc-bal" inputmode="numeric" placeholder="결제 통장 잔액" value="${bal ?? ''}" class="f1"><button class="btn sm" type="submit">확인</button></form>
   ${r !== null ? `<div class="ln"><span>준비율</span><span class="chip ${r >= 1 ? 'ok' : 'late'}">${Math.round(r * 100)}% ${r >= 1 ? '충분해요' : '· ' + won(due - bal) + ' 부족'}</span></div>` : ''}</div>`;
@@ -165,8 +174,8 @@ function allocCard(now) {
   const sd = SD(), per = C.payPeriod(C.todayStr(), sd), a = C.allocPlan(db, per);
   const dd = C.daysLeft({ start: per.start, end: C.todayStr() }, per.start);
   if (dd > 10) return ''; // 급여월 첫 열흘만 홈에 (목표·지출에서 언제든 열 수 있음)
-  return `<button class="card alloc" data-act="openAlloc"><div class="ct">💸 ${per.label} 급여 배분 <span>${a.items.length ? `${a.done}/${a.items.length} 완료` : '열기'}</span></div>
-  <div class="split"><span class="mu">① 연체 → ② 카드 → ③ 고정 → ④ 생활비</span><span class="n ${a.left < 0 ? 'neg' : ''}">생활비 ${won(a.left)}</span></div></button>`;
+  return `<button class="card alloc" data-act="openAlloc"><div class="ct"><span class="cti">${ic('wallet')}${per.label} 급여 배분</span> <span>${a.items.length ? `${a.done}/${a.items.length} 완료` : '열기'}</span></div>
+  <div class="split"><span class="mu">① 연체 → ② 카드 → ③ 고정 → ④ 생활비</span><span class="n ${a.left < 0 ? 'navy' : ''}">생활비 ${won(a.left)}</span></div></button>`;
 }
 /* Rev1.9: 수입 카드 — 항목별 예상/실제/차이. 강조는 네이비 하나만 (신호등 색·이모지 없음) */
 function incomeCard(per) {
@@ -182,15 +191,15 @@ function incomeCard(per) {
 }
 function gline(g, ym) {
   const { cur, p } = C.goalProgress(db, g, ym);
-  if (g.ty === 'cut') return `<div class="ln"><span>✂️ ${esc(g.n)}</span><span class="n">${won(cur)} / ${won(g.tg)}</span></div><div class="bar"><i style="width:${Math.min(100, p * 100)}%;background:${barc(p)}"></i></div>`;
-  return `<div class="ln"><span>${g.ty === 'save' ? '💰' : '🏦'} ${esc(g.n)}</span><span class="n">${Math.round(p * 100)}%</span></div><div class="bar"><i style="width:${Math.min(100, p * 100)}%;background:${g.ty === 'save' ? 'var(--good)' : 'var(--ac)'}"></i></div>`;
+  if (g.ty === 'cut') return `<div class="ln"><span class="cti">${ic('cut')}${esc(g.n)}</span><span class="n">${won(cur)} / ${won(g.tg)}</span></div><div class="bar"><i style="width:${Math.min(100, p * 100)}%;background:${barc(p)}"></i></div>`;
+  return `<div class="ln"><span class="cti">${ic(g.ty === 'save' ? 'save' : 'bank')}${esc(g.n)}</span><span class="n">${Math.round(p * 100)}%</span></div><div class="bar"><i style="width:${Math.min(100, p * 100)}%;background:var(--ac)"></i></div>`;
 }
 
 /* ================= 올리기 ================= */
 function srcOpts(sel) {
   const mine = db.cards.filter(c => c.owner === st.me), other = db.cards.filter(c => c.owner !== st.me);
-  return `<option value="" ${!sel ? 'selected' : ''}>🏦 통장 (은행 거래내역)</option>` +
-    [...mine, ...other].map(c => `<option value="${esc(c.id)}" ${c.id === sel ? 'selected' : ''}>💳 ${esc(c.name || '이름 없는 카드')} (${esc(whoName(c.owner))})</option>`).join('');
+  return `<option value="" ${!sel ? 'selected' : ''}>통장 (은행 거래내역)</option>` +
+    [...mine, ...other].map(c => `<option value="${esc(c.id)}" ${c.id === sel ? 'selected' : ''}>카드 · ${esc(c.name || '이름 없는 카드')} (${esc(whoName(c.owner))})</option>`).join('');
 }
 function up() {
   const p = st.pend;
@@ -198,10 +207,10 @@ function up() {
   const myUps = db.uploads.filter(u => u.who === st.me).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 5);
   return `<h1>내역 올리기</h1><div class="hs">${esc(whoName(st.me))} 이름으로 올라가요 · 엑셀·CSV·PDF 받은 그대로</div>
   <label class="drop" id="drop"><input type="file" id="file" accept=".xlsx,.xls,.csv,.txt,.pdf" multiple hidden>
-  <b>⬆️ 파일 선택</b>토스 · KB국민 · 카카오뱅크 먼저 맞춰 두었어요<br>처음 보는 형식은 칸을 한 번만 짚어 주면 기억해요
+  <b class="cti">${ic('up')}파일 선택</b>토스 · KB국민 · 카카오뱅크 먼저 맞춰 두었어요<br>처음 보는 형식은 칸을 한 번만 짚어 주면 기억해요
   <span class="btn" style="margin-top:10px">${st.busy ? '읽는 중…' : '파일 고르기'}</span></label>
   ${p ? pendView(p) : ''}
-  ${unc.length ? `<div class="card"><div class="ct">🏷️ 미분류 정리 <span>${unc.length}건 · 고르면 규칙이 생겨요</span></div>
+  ${unc.length ? `<div class="card"><div class="ct"><span class="cti">${ic('tag')}미분류 정리</span> <span>${unc.length}건 · 고르면 규칙이 생겨요</span></div>
   <div class="scroll"><table><tr><th>날짜</th><th>내용</th><th class="r">금액</th><th>분류</th></tr>
   ${unc.slice(0, 40).map(t => `<tr><td>${md(t.date)}</td><td class="wrap">${esc(t.desc)}<div class="note m0">${esc(whoName(t.who))}${t.card ? ' · ' + esc(C.cardName(db, t.card)) : ''}</div></td><td class="m ${amtCls(t.amt)}">${signed(t.amt)}</td><td><select class="q" data-unc="${esc(t.id)}">${catOpts('')}</select></td></tr>`).join('')}</table></div>
   ${unc.length > 40 ? `<div class="note">앞의 40건만 보여요. 고르면 같은 내용은 한꺼번에 정리돼요</div>` : ''}</div>` : ''}
@@ -209,14 +218,14 @@ function up() {
   <form class="form" id="manual">
   <div class="seg m0">${[[-1, '지출'], [1, '수입']].map(([v, l]) => `<button type="button" data-cash="${v}" class="${st.cashSign === v ? 'on' : ''}">${l}</button>`).join('')}</div>
   <div class="rowx"><input id="m-amt" inputmode="numeric" placeholder="금액" class="f1" autocomplete="off"><input id="m-date" type="date" value="${C.todayStr()}" class="f1"></div>
-  <div class="rowx"><select id="m-cat" class="f1">${catOpts(st.cashSign > 0 ? 'inc' : 'shop', false)}</select><select id="m-card" class="f1"><option value="">💵 현금</option>${db.cards.map(c => `<option value="${esc(c.id)}">💳 ${esc(c.name || '카드')}</option>`).join('')}</select></div>
+  <div class="rowx"><select id="m-cat" class="f1">${catOpts(st.cashSign > 0 ? 'inc' : 'shop', false)}</select><select id="m-card" class="f1"><option value="">현금</option>${db.cards.map(c => `<option value="${esc(c.id)}">카드 · ${esc(c.name || '카드')}</option>`).join('')}</select></div>
   <input id="m-memo" placeholder="내용 (예: 시장 반찬)" maxlength="60"><button class="btn" type="submit">저장</button></form></div>
   <div class="card"><div class="ct">내가 올린 기록 <span>최근 5개</span></div>
   ${myUps.length ? `<div class="cols3">${myUps.map(u => `<span class="wrap">${esc(u.file)}</span><span class="mu">${md(C.localYmd(u.at))}</span><span class="n">${u.n}건</span>`).join('')}</div>` : `<div class="mu" style="font-size:13px">아직 없어요</div>`}</div>`;
 }
 function pendView(p) {
-  if (p.needPw) return `<div class="card"><div class="ct">🔒 ${esc(p.file.name)}</div>
-    <form class="form" id="pwform"><label>${p.pwWrong ? '<b class="neg">비밀번호가 틀렸어요.</b> 다시 넣어 주세요' : '이 파일은 비밀번호가 걸려 있어요. 저장하지 않고 이번에만 써요'}<input id="pw" type="password" autocomplete="off" required></label>
+  if (p.needPw) return `<div class="card"><div class="ct"><span class="cti">${ic('lock')}${esc(p.file.name)}</span></div>
+    <form class="form" id="pwform"><label>${p.pwWrong ? '<b class="navy">비밀번호가 틀렸어요.</b> 다시 넣어 주세요' : '이 파일은 비밀번호가 걸려 있어요. 저장하지 않고 이번에만 써요'}<input id="pw" type="password" autocomplete="off" required></label>
     <div class="rowx"><button class="btn" type="submit">열기</button><button class="btn s" type="button" data-act="cancel">취소</button></div></form></div>`;
   if (p.mapping) return mapView(p);
   const rows = p.rows, sel = rows.filter(r => r.on);
@@ -226,7 +235,7 @@ function pendView(p) {
   <label class="lbl">계좌 이름 (규칙용)<input id="p-acct" value="${esc(p.acct || '')}" list="acct-list" placeholder="예: 토스" maxlength="20"></label></div>
   <datalist id="acct-list">${accts().map(a => `<option value="${esc(a)}">`).join('')}</datalist>
   <div class="sum">${p.total}건 읽음 · <b>새 거래 ${rows.length}건</b> · 겹친 ${p.dup}건 제외${xf ? ` · 카드대금 ${xf}건은 손익에서 빼요` : ''}${unc ? ` · <span class="warnt">미분류 ${unc}</span>` : ''}</div>
-  ${p.check ? `<div class="sum ${p.check.bad ? 'warnt' : 'pos'}">${p.check.bad ? `⚠️ 잔액 검산 ${p.check.pairs}곳 중 ${p.check.bad}곳이 안 맞아요 · 빠진 거래가 있는지 봐 주세요` : `✓ 잔액 검산 ${p.check.pairs}곳 모두 맞아요`}</div>` : ''}
+  ${p.check ? `<div class="sum ${p.check.bad ? 'warnt' : 'navy'}">${p.check.bad ? `잔액 검산 ${p.check.pairs}곳 중 ${p.check.bad}곳이 안 맞아요 · 빠진 거래가 있는지 봐 주세요` : `잔액 검산 ${p.check.pairs}곳 모두 맞아요`}</div>` : ''}
   ${rows.length ? `<div class="scroll"><table><tr><th><input type="checkbox" id="p-all" ${sel.length === rows.length ? 'checked' : ''} aria-label="모두"></th><th>날짜</th><th>내용</th><th class="r">금액</th><th>분류</th></tr>
   ${rows.map((r, i) => `<tr class="${r.on ? '' : 'off'}"><td><input type="checkbox" data-pon="${i}" ${r.on ? 'checked' : ''} aria-label="포함"></td><td>${md(r.date)}</td><td class="wrap">${esc(r.desc)}${r.memo ? `<div class="note m0">${esc(r.memo)}</div>` : ''}</td><td class="m ${amtCls(r.amt)}">${signed(r.amt)}</td><td><select data-pcat="${i}" class="${r.cat ? '' : 'q'}">${catOpts(r.cat)}</select></td></tr>`).join('')}</table></div>
   <div class="note">미분류를 고르면 다음부터 같은 곳은 자동으로 분류돼요 · 미분류로 저장해도 나중에 정리할 수 있어요</div>` : `<div class="mu" style="margin:6px 0">새로 넣을 거래가 없어요. 이미 다 올라가 있어요.</div>`}
@@ -267,7 +276,7 @@ function sp() {
   <div class="seg">${[['all', '둘 다'], ...db.people.map(p => [p.id, p.name])].map(([k, l]) => `<button data-v="${esc(k)}" class="${v === k ? 'on' : ''}">${esc(l)}</button>`).join('')}</div>
   <div class="card"><div class="kpi"><div><small>수입</small><span class="n">${won(s.inc)}</span></div><div><small>지출</small><span class="n">${won(s.exp)}</span></div><div><small>잉여</small><span class="n ${s.sur >= 0 ? 'pos' : 'neg'}">${s.sur >= 0 ? '+' : ''}${won(s.sur)}</span></div></div></div>
   <div class="card"><div class="ct">카테고리별 <span>${v === 'all' ? '예산 대비' : '사람별은 예산 없이'}</span></div>
-  ${rows.length ? rows.map(r => r.b ? meter(r.n, r.s, r.b) : `<div class="ln"><span>${esc(r.n)}${r.g === '고정비' ? ' <em class="mu">고정</em>' : ''}</span><span class="n">${won(r.s)}</span></div><div class="bar"><i style="width:${(r.s / max * 100).toFixed(0)}%;background:${r.n === '미분류' ? 'var(--warnbar)' : 'var(--mu2)'}"></i></div>`).join('') : `<div class="mu" style="font-size:13px">이 달 지출이 없어요</div>`}</div>
+  ${rows.length ? rows.map(r => r.b ? meter(r.n, r.s, r.b) : `<div class="ln"><span>${esc(r.n)}${r.g === '고정비' ? ' <em class="mu">고정</em>' : ''}</span><span class="n">${won(r.s)}</span></div><div class="bar"><i style="width:${(r.s / max * 100).toFixed(0)}%;background:${r.n === '미분류' ? 'var(--hd)' : 'var(--mu2)'}"></i></div>`).join('') : `<div class="mu" style="font-size:13px">이 달 지출이 없어요</div>`}</div>
   ${v === 'all' ? `<div class="card"><div class="ct">사람별 <span>올린 사람 기준</span></div>${per.map(x => `<div class="ln"><span>${esc(x.p.name)}</span><span class="n">지출 ${won(x.s.exp)} · 수입 ${won(x.s.inc)}</span></div>`).join('')}</div>` : ''}
   <div class="card"><div class="ct">최근 3번 생활비 <span>예산 ${won(lb)}</span></div>
   ${months.map(x => `<div class="ln"><span>${x.per.label}${x.per.start === curPer.start ? '(진행)' : ''}</span><span class="n">${won(x.v)}</span></div><div class="bar"><i style="width:${(x.v / mx * 100).toFixed(0)}%;background:${lb && x.v > lb ? 'var(--bad)' : 'var(--ac)'}"></i></div>`).join('')}</div>
@@ -280,9 +289,9 @@ function sp() {
 function goal() {
   const ym = C.payPeriod(C.todayStr(), SD()), t = st.gty;
   return `<h1>목표</h1><div class="hs">연체 0이 먼저 · 모으기 · 줄이기 · 갚기</div>
-  ${odCard()}<button class="btn s" style="width:100%;margin-bottom:12px" data-act="openAlloc">💸 이번 급여월 급여 배분 열기</button>
+  ${odCard()}<button class="btn s" style="width:100%;margin-bottom:12px" data-act="openAlloc"><span class="cti">${ic('wallet')}이번 급여월 급여 배분 열기</span></button>
   <div class="card"><div class="ct">＋ 새 목표</div>
-  <form class="form" id="gform"><div class="seg m0">${[['save', '💰 모으기'], ['cut', '✂️ 줄이기'], ['pay', '🏦 갚기']].map(([v, l]) => `<button type="button" data-gty="${v}" class="${t === v ? 'on' : ''}">${l}</button>`).join('')}</div>
+  <form class="form" id="gform"><div class="seg m0">${[['save', '모으기'], ['cut', '줄이기'], ['pay', '갚기']].map(([v, l]) => `<button type="button" data-gty="${v}" class="${t === v ? 'on' : ''}">${l}</button>`).join('')}</div>
   <label class="lbl">이름<input id="g-n" placeholder="${t === 'cut' ? '예: 배달 월 10만 이하' : t === 'pay' ? '예: 마이너스통장 갚기' : '예: 가족여행 200만'}" maxlength="40"></label>
   <div class="rowx"><label class="lbl f1">${t === 'cut' ? '한 달 한도' : t === 'pay' ? '갚을 전체 금액' : '목표 금액'}<input id="g-amt" inputmode="numeric"></label>
   ${t === 'cut' ? `<label class="lbl f1">카테고리<select id="g-cat">${catOpts('shop', false)}</select></label>` : `<label class="lbl f1">언제까지<input id="g-due" type="month"></label>`}</div>
@@ -290,14 +299,14 @@ function goal() {
   <button class="btn" type="submit">목표 추가</button></form></div>
   <div class="card">${db.goals.length ? db.goals.map(g => {
     const { cur, p } = C.goalProgress(db, g, ym);
-    if (g.ty === 'cut') return `<div class="goal" style="border-color:${barc(p)}"><h4>✂️ ${esc(g.n)} <span>매달 · ${esc(C.catName(db, g.cat))}</span></h4><div class="bar"><i style="width:${Math.min(100, p * 100)}%;background:${barc(p)}"></i></div>
+    if (g.ty === 'cut') return `<div class="goal" style="border-color:${barc(p)}"><h4><span class="cti">${ic('cut')}${esc(g.n)}</span><span>매달 · ${esc(C.catName(db, g.cat))}</span></h4><div class="bar"><i style="width:${Math.min(100, p * 100)}%;background:${barc(p)}"></i></div>
     <div class="ln m2"><span>이번 급여월 ${won(cur)} / ${won(g.tg)}</span><span class="chip ${p >= 1 ? 'late' : p >= .8 ? 'wait' : 'ok'}">${p >= 1 ? '넘었어요' : '남은 ' + won(g.tg - cur)}</span></div>
     <div class="rowx gact"><button class="btn s sm" data-gdel="${esc(g.id)}">삭제</button></div></div>`;
-    const c2 = g.ty === 'save' ? 'var(--good)' : 'var(--ac)';
+    const c2 = 'var(--ac)';
     let pace = '';
     if (g.due && g.tg > cur) { const [dy, dm] = g.due.split('-').map(Number), now = new Date(); const months = (dy - now.getFullYear()) * 12 + dm - (now.getMonth() + 1); pace = months > 0 ? `매달 ${won(Math.ceil((g.tg - cur) / months / 1000) * 1000)}씩` : '기한이 지났어요'; }
-    return `<div class="goal" style="border-color:${c2}"><h4>${g.ty === 'save' ? '💰' : '🏦'} ${esc(g.n)} <span>${g.due ? '~' + esc(g.due) : ''}</span></h4><div class="bar"><i style="width:${Math.min(100, p * 100)}%;background:${c2}"></i></div>
-    <div class="ln m2"><span>${won(cur)} / ${won(g.tg)}${g.ty === 'pay' ? ` · ${won(g.tg - cur)} 남음` : ''}</span><span class="chip ${p >= 1 ? 'ok' : 'wait'}">${p >= 1 ? '달성 🎉' : Math.round(p * 100) + '%'}</span></div>
+    return `<div class="goal" style="border-color:${c2}"><h4><span class="cti">${ic(g.ty === 'save' ? 'save' : 'bank')}${esc(g.n)}</span><span>${g.due ? '~' + esc(g.due) : ''}</span></h4><div class="bar"><i style="width:${Math.min(100, p * 100)}%;background:${c2}"></i></div>
+    <div class="ln m2"><span>${won(cur)} / ${won(g.tg)}${g.ty === 'pay' ? ` · ${won(g.tg - cur)} 남음` : ''}</span><span class="chip ${p >= 1 ? 'ok' : 'wait'}">${p >= 1 ? '달성' : Math.round(p * 100) + '%'}</span></div>
     ${pace || g.note ? `<div class="note">${esc([pace, g.note].filter(Boolean).join(' · '))}</div>` : ''}
     <div class="rowx gact"><input inputmode="numeric" placeholder="${g.ty === 'pay' ? '이번에 갚은 돈' : '이번에 모은 돈'}" data-gin="${esc(g.id)}" class="f1"><button class="btn sm" data-gadd="${esc(g.id)}">더하기</button><button class="btn s sm" data-gdel="${esc(g.id)}">삭제</button></div></div>`;
   }).join('') : `<div class="mu" style="font-size:13px">아직 목표가 없어요</div>`}</div>`;
@@ -306,11 +315,11 @@ function goal() {
 /* ================= 연체 0 만들기 ================= */
 function odCard() {
   const o = C.odSum(db), list = C.odSorted(db);
-  return `<div class="card odc"><div class="ct">🚨 연체 0 만들기 <span>맨 위 고정 · 담보대출 → 카드 → 체납</span></div>
-  ${list.length ? `<div class="split"><span class="n big ${o.left ? 'neg' : 'pos'}">${o.left ? won(o.left) : '0원'}</span><span class="mu">${o.left ? `${o.n}건 남음 · ${Math.round(o.p * 100)}% 갚음` : '연체 없음 🎉'}</span></div>
-  <div class="bar"><i style="width:${(o.p * 100).toFixed(0)}%;background:var(--good)"></i></div>
+  return `<div class="card odc"><div class="ct"><span class="cti">${ic('alert')}연체 0 만들기</span><span>맨 위 고정 · 담보대출 → 카드 → 체납</span></div>
+  ${list.length ? `<div class="split"><b class="n big navy">${o.left ? won(o.left) : '0원'}</b><span class="mu">${o.left ? `${o.n}건 남음 · ${Math.round(o.p * 100)}% 갚음` : '연체 없음'}</span></div>
+  <div class="bar"><i style="width:${(o.p * 100).toFixed(0)}%;background:var(--ac)"></i></div>
   ${list.map(x => { const p = x.orig ? 1 - x.left / x.orig : 1; return `<div class="odrow ${x.left ? '' : 'done'}"><div class="ln m2"><span><span class="chip ${x.left ? 'late' : 'ok'}">${esc(x.kind)}</span> ${esc(x.name)}</span><span class="n">${x.left ? won(x.left) : '완료'}</span></div>
-    <div class="bar thin"><i style="width:${(p * 100).toFixed(0)}%;background:var(--good)"></i></div>
+    <div class="bar thin"><i style="width:${(p * 100).toFixed(0)}%;background:var(--ac)"></i></div>
     <div class="note m0">${x.due ? `상환 예정 ${md(x.due)}` : '상환일 미정'}${x.plan ? ` · 급여 때 ${won(x.plan)}씩` : ''} · 처음 ${won(x.orig)}</div>
     ${x.left ? `<div class="rowx gact"><input inputmode="numeric" placeholder="이번에 갚은 돈" data-odin="${esc(x.id)}" class="f1"><button class="btn sm" data-odpay="${esc(x.id)}">갚음</button><button class="btn s sm" data-oddel="${esc(x.id)}">삭제</button></div>` : `<div class="rowx gact"><button class="btn s sm" data-oddel="${esc(x.id)}">지우기</button></div>`}</div>`; }).join('')}`
     : `<div class="mu" style="font-size:13px">연체가 없으면 비워 두세요. 생기면 바로 넣어서 0이 될 때까지 봐요.</div>`}
@@ -327,15 +336,15 @@ function alloc() {
   const per = st.allocPer || (st.allocPer = C.payPeriod(C.todayStr(), SD())), a = C.allocPlan(db, per);
   const steps = [[1, '① 연체 상환', '연체가 먼저예요. 늦을수록 선택지가 줄어요'], [2, '② 다음 1일 카드 결제액 떼어 두기', '결제 통장으로 미리 옮겨 두고 손대지 않아요'], [3, '③ 고정지출', '대출 원리금·관리비·보험·통신·교육']];
   return `<div class="rowx" style="justify-content:space-between"><button class="btn s sm" data-tab="home">‹ 홈</button><div class="mnav m0"><button class="btn s sm" data-act="allocPrev" aria-label="이전">‹</button><b>${per.label}</b><button class="btn s sm" data-act="allocNext" aria-label="다음">›</button></div></div>
-  <h1 style="margin-top:10px">💸 급여 배분</h1><div class="hs">${C.perLabel(per)} · 순서는 바꾸지 않아요 · 끝나면 체크</div>
+  <h1 style="margin-top:10px">급여 배분</h1><div class="hs">${C.perLabel(per)} · 순서는 바꾸지 않아요 · 끝나면 체크</div>
   <div class="card"><label class="lbl">이번 급여 (들어온 돈)<input id="al-inc" inputmode="numeric" value="${a.inc || ''}" placeholder="급여 금액"></label>
   ${a.incDef && a.inc !== a.incDef ? `<div class="note">올린 내역 기준 ${won(a.incDef)}</div>` : ''}</div>
   ${steps.map(([k, t, sub]) => { const its = a.items.filter(i => i.step === k), sum = its.reduce((x, i) => x + i.amt, 0);
     return `<div class="card"><div class="ct">${t} <span class="n">${won(sum)}</span></div><div class="note m0" style="margin-bottom:6px">${sub}</div>
     ${its.length ? its.map(i => `<div class="alrow ${i.done ? 'done' : ''}"><button class="ck ${i.done ? 'on' : ''}" data-alchk="${esc(i.key)}" aria-label="완료">${i.done ? '✓' : ''}</button><div><b>${esc(i.label)}</b>${i.sub ? `<div class="note m0">${esc(i.sub)}</div>` : ''}</div><input inputmode="numeric" value="${i.amt}" data-alamt="${esc(i.key)}" class="r" aria-label="금액"></div>`).join('')
-      : `<div class="mu" style="font-size:13px">${k === 1 ? '연체 없음 👍 (목표 탭에서 관리)' : k === 2 ? '등록된 카드가 없어요' : '고정비 카테고리 예산이나 지난 실적이 없어요'}</div>`}</div>`; }).join('')}
+      : `<div class="mu" style="font-size:13px">${k === 1 ? '연체 없음 (목표 탭에서 관리)' : k === 2 ? '등록된 카드가 없어요' : '고정비 카테고리 예산이나 지난 실적이 없어요'}</div>`}</div>`; }).join('')}
   <div class="card total ${a.left < 0 ? 'warnc' : ''}"><div class="ct">④ 남은 돈 = 생활비</div>
-  <div class="split"><span class="n big ${a.left < 0 ? 'neg' : 'pos'}">${won(a.left)}</span><span class="mu">${a.left > 0 ? `주 ${won(Math.floor(a.weekly / 1000) * 1000)}씩 나눠 넣기` : '모자라요. 고정지출부터 다시 봐 주세요'}</span></div>
+  <div class="split"><b class="n big navy">${won(a.left)}</b><span class="mu">${a.left > 0 ? `주 ${won(Math.floor(a.weekly / 1000) * 1000)}씩 나눠 넣기` : '모자라요. 고정지출부터 다시 봐 주세요'}</span></div>
   <div class="ln"><span>급여 ${won(a.inc)} − 배분 ${won(a.used)}</span><span class="chip ${a.done === a.items.length && a.items.length ? 'ok' : 'wait'}">${a.done}/${a.items.length} 완료</span></div>
   <div class="note">비정기 수입(환급·수당)은 생활비로 쓰지 않고 연체 → 비상금 → 보증금 순으로 넣어요</div></div>`;
 }
@@ -344,11 +353,11 @@ const accts = () => [...new Set(['토스', 'KB', '카뱅', ...db.cards.map(c => 
 function syncCard() {
   const c = Sync.cfg.get(), on = Sync.cfg.on;
   const when = iso => { if (!iso) return ''; const d = new Date(iso); return `${d.getMonth() + 1}/${d.getDate()} ${C.pad(d.getHours())}:${C.pad(d.getMinutes())}`; };
-  return `<div class="card"><div class="ct">🔄 시트 동기화 <span>${on ? '연결됨' : '아직 연결 안 함'}</span></div>
+  return `<div class="card"><div class="ct"><span class="cti">${ic('sync')}시트 동기화</span><span>${on ? '연결됨' : '아직 연결 안 함'}</span></div>
   <form class="form" id="syncform"><label class="lbl">웹앱 주소<input id="sy-url" type="url" value="${esc(c.url || '')}" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" spellcheck="false"></label>
   <label class="lbl">동기화 키 <span class="note m0">시트 meta 탭 B1 · 이 폰에만 저장</span><input id="sy-key" type="password" value="${c.key ? '••••••••' : ''}" placeholder="키 붙여넣기" autocomplete="off"></label>
   <div class="rowx"><button class="btn sm" type="submit">저장하고 연결 확인</button>${on ? `<button class="btn s sm" type="button" data-act="syncNow">지금 맞추기</button><button class="btn s sm dang" type="button" data-act="syncOff">연결 끊기</button>` : ''}</div></form>
-  <div class="note">${st.syncState ? esc(st.syncState) : c.last ? `마지막으로 맞춤 ${when(c.last)}` : on ? '아직 맞춘 적 없어요' : '연결하면 두 사람 폰이 같은 자료를 봐요. 열 때·올린 뒤·고친 뒤 저절로 맞춰요'}${c.err && (!c.last || c.errAt > c.last) ? ` · <span class="neg">마지막 오류: ${esc(c.err)}</span>` : ''}</div>
+  <div class="note">${st.syncState ? esc(st.syncState) : c.last ? `마지막으로 맞춤 ${when(c.last)}` : on ? '아직 맞춘 적 없어요' : '연결하면 두 사람 폰이 같은 자료를 봐요. 열 때·올린 뒤·고친 뒤 저절로 맞춰요'}${c.err && (!c.last || c.errAt > c.last) ? ` · <b class="navy">마지막 오류: ${esc(c.err)}</b>` : ''}</div>
   ${db.demo ? `<div class="note warnt">예시 데이터가 들어 있으면 시트에 올리지 않아요. 아래 '모두 지우기' 뒤에 연결해 주세요</div>` : ''}</div>`;
 }
 
@@ -361,7 +370,7 @@ function set() {
   ${db.people.map(p => `<div class="prow"><input value="${esc(p.name)}" data-pname="${esc(p.id)}" maxlength="10" aria-label="이름"><span class="chip ${p.code ? 'ok' : 'wait'}">${p.code ? '코드 설정됨' : '시험 코드'}</span><button class="btn s sm" data-pcode="${esc(p.id)}">코드 바꾸기</button></div>`).join('')}
   <div class="rowx" style="margin-top:8px"><span class="mu f1" style="font-size:13px">지금 ${esc(whoName(st.me))}(으)로 접속 중</span><button class="btn s sm" data-act="logout">나가기</button></div></div>
 
-  <div class="card"><div class="ct">💳 카드 <span>모든 카드 결제일 기본 1일</span></div>
+  <div class="card"><div class="ct"><span class="cti">${ic('card')}카드</span><span>모든 카드 결제일 기본 1일</span></div>
   ${db.cards.length ? db.cards.map(c => st.editCard === c.id ? cardForm(c) : `<div class="crow"><div><b>${esc(c.name || '이름 없는 카드')}</b> <span class="mu">${esc(whoName(c.owner))}</span><div class="note m0">결제 매월 ${c.payDay}일 · 이용기간 ${esc(C.periodLabel(c))}${c.stmtDay ? ` · 명세서 ${c.stmtDay}일` : ''}</div></div><button class="btn s sm" data-cedit="${esc(c.id)}">고치기</button></div>`).join('') : `<div class="mu" style="font-size:13px">아직 등록된 카드가 없어요</div>`}
   ${st.editCard === 'new' ? cardForm(st.newCard) : `<button class="btn s" style="margin-top:10px" data-act="addCard">＋ 카드 추가</button>`}</div>
 
@@ -374,7 +383,7 @@ function set() {
   <form class="form" id="ruleadd"><div class="rowx"><input id="r-kw" placeholder="내용에 이 말이 있으면 (예: 시장)" class="f1" maxlength="30"><select id="r-cat" class="f1">${catOpts('shop', false)}</select></div>
   <div class="rowx"><input id="r-acct" list="acct-list2" placeholder="계좌 (비우면 전체)" class="f1" maxlength="20"><select id="r-dir"><option>전체</option><option>입금</option><option>출금</option></select><input id="r-amt" inputmode="numeric" placeholder="금액(선택)" style="width:96px"><button class="btn s sm" type="submit">추가</button></div>
   <datalist id="acct-list2">${accts().map(a => `<option value="${esc(a)}">`).join('')}</datalist></form>
-  <input id="r-q" placeholder="🔍 규칙 찾기" value="${esc(st.ruleQ)}" style="margin-top:8px;width:100%">
+  <input id="r-q" placeholder="규칙 찾기" value="${esc(st.ruleQ)}" style="margin-top:8px;width:100%">
   <div class="rlist">${rules.slice(0, 80).map(r => `<div class="rrow"><span class="n mu">${esc(r.ord)}</span><span class="wrap"><b>${esc(r.kw)}</b>${r.acct && r.acct !== '전체' ? ` <em class="tag">${esc(r.acct)}</em>` : ''}${r.dir && r.dir !== '전체' ? ` <em class="tag">${esc(r.dir)}</em>` : ''}${r.amt !== '' && r.amt !== undefined ? ` <em class="tag">${num(+r.amt)}원</em>` : ''} → ${esc(C.catName(db, r.cat))}</span><button class="x" data-rdel="${esc(r.id)}" aria-label="삭제">✕</button></div>`).join('')}${rules.length > 80 ? `<div class="mu">… ${rules.length - 80}개 더 (찾기로 좁혀 보세요)</div>` : ''}</div></div>
 
   <div class="card"><div class="ct">결산 일정 <span>급여월 기준</span></div>
@@ -493,7 +502,7 @@ document.addEventListener('click', async e => {
   if (d.v !== undefined) { st.view = d.v; render(); return; }
   if (d.mon) { st.per = C.shiftPeriod(st.per, +d.mon, SD()); render(); return; }
   if (d.pmode) { st.pmode = d.pmode; st.per = null; render(); return; }
-  if (d.odpay) { const inp = document.querySelector(`[data-odin="${CSS.escape(d.odpay)}"]`), a = amtIn(inp?.value); if (!a) { toast('갚은 금액을 넣어 주세요'); return; } const o = db.overdue.find(x => x.id === d.odpay); o.left = Math.max(0, o.left - a); save(); render(); toast(o.left ? `${won(a)} 갚음 · ${won(o.left)} 남음` : '이 연체는 다 갚았어요 🎉'); return; }
+  if (d.odpay) { const inp = document.querySelector(`[data-odin="${CSS.escape(d.odpay)}"]`), a = amtIn(inp?.value); if (!a) { toast('갚은 금액을 넣어 주세요'); return; } const o = db.overdue.find(x => x.id === d.odpay); o.left = Math.max(0, o.left - a); save(); render(); toast(o.left ? `${won(a)} 갚음 · ${won(o.left)} 남음` : '이 연체는 다 갚았어요'); return; }
   if (d.oddel) { if (!confirm('이 연체 항목을 지울까요?')) return; db.overdue = db.overdue.filter(x => x.id !== d.oddel); save(); render(); return; }
   if (d.alchk) { const per = st.allocPer, a = (db.allocs[per.start] ||= { items: {} }); const it = C.allocPlan(db, per).items.find(i => i.key === d.alchk); a.items[d.alchk] = { ...(a.items[d.alchk] || {}), amt: it.amt, done: !it.done }; save(); render(); return; }
   if (d.del) { if (!confirm('이 거래를 지울까요?')) return; db.tx = db.tx.filter(x => x.id !== d.del); save(); render(); toast('지웠어요'); return; }

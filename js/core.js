@@ -1,5 +1,5 @@
-// 삼도네 가계부 — 데이터·계산 (Rev1.9)
-export const VER = 'Rev1.9';
+// 삼도네 가계부 — 데이터·계산 (Rev2.0)
+export const VER = 'Rev2.0';
 export const VER_DATE = '2026-12-14';
 
 /* ---------- 작은 도구 ---------- */
