@@ -1,4 +1,4 @@
-// 삼도네 가계부 — 화면 (Rev2.0)
+// 삼도네 가계부 — 화면 (Rev2.1)
 import * as C from './core.js';
 import * as P from './parse.js';
 import { loadDemo } from './demo.js';
@@ -120,8 +120,10 @@ function home() {
   ${!db.tx.length ? `<div class="card hint"><b>처음이시죠?</b> 아래 올리기 탭에서 은행·카드 파일을 올리거나 현금 지출을 적으면 여기 숫자가 채워져요.<div class="rowx" style="margin-top:8px"><button class="btn" data-tab="up">올리기로 가기</button><button class="btn s" data-act="demo">예시로 둘러보기</button></div></div>` : ''}
   ${unc ? `<button class="card banner" data-tab="up"><span class="cti">${ic('tag')}<span>미분류 <b>${unc}건</b>이 있어요</span></span><span>정리하기 ›</span></button>` : ''}
   <div class="card"><div class="ct">이번 급여월 수지 <span>들어온 돈 − 나간 돈</span></div>
-  <div class="kpi"><div><small>수입${s.irr ? ` <em class="mu">+비정기 ${won(s.irr)}</em>` : ''}</small><span class="n">${won(s.inc)}</span></div><div><small>지출</small><span class="n">${won(s.exp)}</span></div><div><small>잉여</small><span class="n ${s.sur >= 0 ? 'pos' : 'neg'}">${s.sur >= 0 ? '+' : ''}${won(s.sur)}</span></div></div>
-  <div class="ln"><span>고정비 ${s.inc ? Math.round(s.fixed / s.inc * 100) : 0}% · 생활비 ${won(L.sp)}</span><span class="chip ${saveRate >= 10 ? 'ok' : 'wait'}">저축률 ${saveRate}%</span></div></div>
+  <div class="kpi"><div><small>수입${s.irr ? ` <em class="mu">+비정기 ${won(s.irr)}</em>` : ''}</small><span class="n">${won(s.inc)}</span></div><div><small>지출</small><span class="n">${won(s.exp)}</span></div><div><small>잉여 <em class="mu">지금까지</em></small><span class="n ${s.sur >= 0 ? 'pos' : 'neg'}">${s.sur >= 0 ? '+' : ''}${won(s.sur)}</span></div></div>
+  <div class="ln"><span>고정비 ${s.inc ? Math.round(s.fixed / s.inc * 100) : 0}% · 생활비 ${won(L.sp)}</span><span class="chip ${saveRate >= 10 ? 'ok' : 'wait'}">저축률 ${saveRate}%</span></div>
+  ${(() => { const f = C.forecast(db, ym); return f.fc ? `<div class="ln fcl"><span>예상 잉여 <em class="mu">급여월 끝 기준</em></span><b class="n navy">${f.sur >= 0 ? '+' : '−'}${won(Math.abs(f.sur))}</b></div>
+  <div class="note m0">예상 수입 ${won(f.fc)} − 지금까지 지출 ${won(f.spent)} − 남은 예산 ${won(f.remain)}</div>` : ''; })()}</div>
   ${incomeCard(ym)}
   <div class="card"><div class="ct">생활비 남은 돈 <span>예산 ${won(L.bud)}</span></div>
   <div class="split"><span class="n big ${L.left < 0 && L.bud ? 'navy' : ''}">${L.bud ? won(L.left) : '사용 ' + won(L.sp)}</span><span class="mu">${!L.bud ? '설정에서 생활비 예산을 넣어 주세요' : L.left > 0 ? `하루 ${won(Math.max(0, Math.floor(L.left / days / 1000) * 1000))}씩 쓸 수 있어요` : '예산을 넘었어요'}</span></div>
@@ -185,9 +187,9 @@ function incomeCard(per) {
   return `<div class="card inc"><div class="ct">수입 예산 대비 <span>예상 ${won(ip.exp)} · 실제 ${won(ip.act)}</span></div>
   <div class="scroll"><table class="itab"><tr><th>항목</th><th class="r">예상</th><th class="r">실제</th><th>차이</th></tr>
   ${ip.rows.map(r => `<tr><td>${esc(r.n)}</td><td class="m">${r.b ? num(r.b) : '-'}</td><td class="m">${r.a ? num(r.a) : '-'}</td><td>${diffTxt(r)}</td></tr>`).join('')}
-  <tr class="tot"><td>합계</td><td class="m">${num(ip.exp)}</td><td class="m">${num(ip.act)}</td><td>${ip.short < 0 ? `<b class="navy">−${won(-ip.short)} 적게 들어옴</b>` : ip.short > 0 ? `<span class="navy">+${won(ip.short)}</span>` : '<span class="mu">예상대로</span>'}</td></tr></table></div>
+  <tr class="tot"><td>합계</td><td class="m">${num(ip.exp)}</td><td class="m">${num(ip.act)}</td><td>${ip.short < 0 ? `<b class="navy">−${won(-ip.short)} 적게 들어옴</b>` : ip.short > 0 ? `<span class="navy">+${won(ip.short)} 더 들어옴</span>` : '<span class="mu">들어온 건 예상대로</span>'}</td></tr></table></div>
   ${ip.irr ? `<div class="note">+비정기 ${won(ip.irr)} (보험급여 등, 예산 비교에서 뺌)</div>` : ''}
-  ${ip.rows.some(r => r.wait) ? `<div class="note">입금 전 항목은 들어오면 저절로 바뀌어요</div>` : ''}</div>`;
+  ${ip.waitN ? `<div class="ln"><span>입금 전 ${ip.waitN}건</span><span class="n">예상 ${won(ip.waitAmt)}</span></div><div class="note m0">입금 전 항목은 '적게 들어옴'에 넣지 않아요. 들어오면 저절로 바뀌어요</div>` : ''}</div>`;
 }
 function gline(g, ym) {
   const { cur, p } = C.goalProgress(db, g, ym);
@@ -337,15 +339,19 @@ function alloc() {
   const steps = [[1, '① 연체 상환', '연체가 먼저예요. 늦을수록 선택지가 줄어요'], [2, '② 다음 1일 카드 결제액 떼어 두기', '결제 통장으로 미리 옮겨 두고 손대지 않아요'], [3, '③ 고정지출', '대출 원리금·관리비·보험·통신·교육']];
   return `<div class="rowx" style="justify-content:space-between"><button class="btn s sm" data-tab="home">‹ 홈</button><div class="mnav m0"><button class="btn s sm" data-act="allocPrev" aria-label="이전">‹</button><b>${per.label}</b><button class="btn s sm" data-act="allocNext" aria-label="다음">›</button></div></div>
   <h1 style="margin-top:10px">급여 배분</h1><div class="hs">${C.perLabel(per)} · 순서는 바꾸지 않아요 · 끝나면 체크</div>
-  <div class="card"><label class="lbl">이번 급여 (들어온 돈)<input id="al-inc" inputmode="numeric" value="${a.inc || ''}" placeholder="급여 금액"></label>
-  ${a.incDef && a.inc !== a.incDef ? `<div class="note">올린 내역 기준 ${won(a.incDef)}</div>` : ''}</div>
+  <div class="card"><div class="ct">재원 <span>이번 급여월 정기 수입</span></div>
+  ${a.src.length ? a.src.map(r => `<div class="ln m2"><span>${esc(r.n)}${r.wait ? ' <em class="mu">입금 전 · 예산</em>' : ''}</span><span class="n">${won(r.amt)}</span></div>`).join('') : `<div class="mu" style="font-size:13px">${a.srcFromPrev ? '이번 기간 수입이 아직 없어 지난 급여월 정기 수입을 썼어요' : '수입 카테고리 예산이나 입금 내역이 없어요'}</div>`}
+  <div class="ln"><b>합계</b><b class="n navy">${won(a.incDef)}</b></div>
+  <label class="lbl" style="margin-top:8px">직접 넣기 (비우면 위 합계)<input id="al-inc" inputmode="numeric" value="${a.manual ? a.inc : ''}" placeholder="${num(a.incDef)}"></label>
+  ${a.manual ? `<div class="rowx" style="margin-top:6px"><span class="note m0 f1">직접 넣은 ${won(a.inc)}으로 배분 중</span><button class="btn s sm" data-act="incAuto">자동으로</button></div>` : ''}
+  <div class="note">비정기 수입(보험급여 등)은 재원에 넣지 않아요</div></div>
   ${steps.map(([k, t, sub]) => { const its = a.items.filter(i => i.step === k), sum = its.reduce((x, i) => x + i.amt, 0);
     return `<div class="card"><div class="ct">${t} <span class="n">${won(sum)}</span></div><div class="note m0" style="margin-bottom:6px">${sub}</div>
     ${its.length ? its.map(i => `<div class="alrow ${i.done ? 'done' : ''}"><button class="ck ${i.done ? 'on' : ''}" data-alchk="${esc(i.key)}" aria-label="완료">${i.done ? '✓' : ''}</button><div><b>${esc(i.label)}</b>${i.sub ? `<div class="note m0">${esc(i.sub)}</div>` : ''}</div><input inputmode="numeric" value="${i.amt}" data-alamt="${esc(i.key)}" class="r" aria-label="금액"></div>`).join('')
       : `<div class="mu" style="font-size:13px">${k === 1 ? '연체 없음 (목표 탭에서 관리)' : k === 2 ? '등록된 카드가 없어요' : '고정비 카테고리 예산이나 지난 실적이 없어요'}</div>`}</div>`; }).join('')}
   <div class="card total ${a.left < 0 ? 'warnc' : ''}"><div class="ct">④ 남은 돈 = 생활비</div>
   <div class="split"><b class="n big navy">${won(a.left)}</b><span class="mu">${a.left > 0 ? `주 ${won(Math.floor(a.weekly / 1000) * 1000)}씩 나눠 넣기` : '모자라요. 고정지출부터 다시 봐 주세요'}</span></div>
-  <div class="ln"><span>급여 ${won(a.inc)} − 배분 ${won(a.used)}</span><span class="chip ${a.done === a.items.length && a.items.length ? 'ok' : 'wait'}">${a.done}/${a.items.length} 완료</span></div>
+  <div class="ln"><span>재원 ${won(a.inc)} − 배분 ${won(a.used)}</span><span class="chip ${a.done === a.items.length && a.items.length ? 'ok' : 'wait'}">${a.done}/${a.items.length} 완료</span></div>
   <div class="note">비정기 수입(환급·수당)은 생활비로 쓰지 않고 연체 → 비상금 → 보증금 순으로 넣어요</div></div>`;
 }
 
@@ -536,6 +542,7 @@ document.addEventListener('click', async e => {
     case 'cancel': { const q = st.pend?.queue || []; st.pend = null; if (q.length) openFile(q.shift(), q); else render(); break; }
     case 'savePend': savePend(); break;
     case 'openAlloc': st.allocPer = C.payPeriod(C.todayStr(), SD()); st.tab = 'alloc'; render(); scrollTo(0, 0); break;
+    case 'incAuto': { const a = db.allocs[st.allocPer.start]; if (a) delete a.inc; save(); render(); break; }
     case 'allocPrev': st.allocPer = C.shiftPeriod(st.allocPer, -1, SD()); render(); break;
     case 'allocNext': st.allocPer = C.shiftPeriod(st.allocPer, 1, SD()); render(); break;
     case 'seePer': st.pmode = 'pay'; st.per = C.payPeriod(t.dataset.ps, SD()); st.tab = 'sp'; render(); scrollTo(0, 0); break;
@@ -588,7 +595,7 @@ document.addEventListener('change', async e => {
     render(); return;
   }
   if (d.alamt) { const per = st.allocPer, a = (db.allocs[per.start] ||= { items: {} }); a.items[d.alamt] = { ...(a.items[d.alamt] || {}), amt: amtIn(s.value) }; save(); render(); return; }
-  if (s.id === 'al-inc') { const a = (db.allocs[st.allocPer.start] ||= { items: {} }); a.inc = amtIn(s.value); save(); render(); return; }
+  if (s.id === 'al-inc') { const a = (db.allocs[st.allocPer.start] ||= { items: {} }); if (s.value.trim() === '') delete a.inc; else a.inc = amtIn(s.value); save(); render(); return; }
   if (d.pname) { const v = s.value.trim(); if (v) { db.people.find(p => p.id === d.pname).name = v; save(); render(); } return; }
   if (d.cn) { const v = s.value.trim(); if (v) { C.catOf(db, d.cn).n = v; save(); } return; }
   if (d.cg) { C.catOf(db, d.cg).g = s.value; save(); render(); return; }

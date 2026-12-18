@@ -1,5 +1,5 @@
-// 삼도네 가계부 — 데이터·계산 (Rev2.0)
-export const VER = 'Rev2.0';
+// 삼도네 가계부 — 데이터·계산 (Rev2.1)
+export const VER = 'Rev2.1';
 export const VER_DATE = '2026-12-14';
 
 /* ---------- 작은 도구 ---------- */
@@ -310,12 +310,15 @@ export function allocPlan(db, per) {
     it('card', 2, `${pay.m}/${pay.d} 카드 결제액`, Math.max(soFar, last), `지금까지 ${won(soFar)} · 지난번 ${won(last)}`);
   }
   for (const c of db.cats.filter(c => c.g === '고정비')) { const v = +c.b || ps.byCat[c.k] || 0; if (v) it('fx:' + c.k, 3, c.n, v, c.b ? '예산' : '지난 급여월 실적'); }
-  const isPay = k => isPayCat(db, k);
-  const incDef = db.tx.filter(t => inPer(t, per) && isPay(t.cat)).reduce((a, t) => a + t.amt, 0) || db.tx.filter(t => inPer(t, prev) && isPay(t.cat)).reduce((a, t) => a + t.amt, 0);
+  // Rev2.1: 재원 = 이번 급여월 정기 수입 전체 (들어온 건 실제, 아직이면 예산, 비정기 제외). 수동 값(saved.inc)이 있으면 우선
+  const ip = incomePlan(db, per);
+  const src = ip.rows.filter(r => r.a || r.b).map(r => ({ k: r.k, n: r.n, amt: r.a || r.b, wait: r.wait }));
+  const prevReg = monthSum(db, prev).inc;
+  const incDef = ip.fc || prevReg;
   const inc = saved.inc ?? incDef;
   const used = items.reduce((a, i) => a + i.amt, 0), left = inc - used;
   const weeks = Math.max(1, Math.round((new Date(per.end) - new Date(per.start)) / 864e5 + 1) / 7);
-  return { items, inc, incDef, used, left, weekly: left / weeks, done: items.filter(i => i.done).length };
+  return { items, inc, incDef, src, srcFromPrev: !ip.fc && !!prevReg, manual: saved.inc !== undefined && saved.inc !== null, used, left, weekly: left / weeks, done: items.filter(i => i.done).length };
 }
 const addMonthDate = (p, k) => { const a = addMonth(p.y, p.m, k); return { y: a.y, m: a.m, d: Math.min(p.d, dim(a.y, a.m)) }; };
 
@@ -327,9 +330,21 @@ export function incomePlan(db, per) {
   const rows = db.cats.filter(c => c.g === '수입' && !IRREG(c) && ((+c.b || 0) > 0 || got[c.k]))
     .map(c => { const b = +c.b || 0, a = got[c.k] || 0; return { k: c.k, n: c.n, b, a, diff: b ? a - b : null, wait: b > 0 && !a }; })
     .sort((x, y) => y.b - x.b || y.a - x.a);
-  const exp = rows.reduce((t, r) => t + r.b, 0), act = rows.filter(r => r.b).reduce((t, r) => t + r.a, 0);
+  const exp = rows.reduce((t, r) => t + r.b, 0);
+  const act = rows.reduce((t, r) => t + r.a, 0); // Rev2.1: 예산 없는 수입(이자·기타)도 실제 합계에 넣음
+  // Rev2.1: '입금 전'은 부족 계산에서 빼고 따로 보여 줌. 부족 = 이미 들어온 예산 항목의 (실제 − 예산) 합
+  const recv = rows.filter(r => r.b && !r.wait), waits = rows.filter(r => r.wait);
+  const short = recv.reduce((t, r) => t + (r.a - r.b), 0);
+  const fc = rows.reduce((t, r) => t + (r.a || r.b), 0); // 예상 수입: 들어온 건 실제, 아직이면 예산
   const spendBud = db.cats.filter(c => !['수입', '제외'].includes(c.g)).reduce((t, c) => t + (+c.b || 0), 0);
-  return { rows, exp, act, short: act - exp, irr: s.irr, budSur: spendBud ? exp - spendBud : null, sur: s.sur };
+  return { rows, exp, act, short, waitN: waits.length, waitAmt: waits.reduce((t, r) => t + r.b, 0), fc, irr: s.irr, budSur: spendBud ? exp - spendBud : null, sur: s.sur };
+}
+
+/* Rev2.1: 예상 잉여 = 예상 수입 − (지금까지 지출 + 지출 항목별 남은 예산 max(0, 예산 − 실제)) */
+export function forecast(db, per) {
+  const s = monthSum(db, per), ip = incomePlan(db, per);
+  const remain = db.cats.filter(c => !['수입', '제외'].includes(c.g)).reduce((t, c) => t + Math.max(0, (+c.b || 0) - (s.byCat[c.k] || 0)), 0);
+  return { fc: ip.fc, spent: s.exp, remain, sur: ip.fc - s.exp - remain };
 }
 
 /* 주간 올리기: 월 00:00 ~ 일 마감(기본 21:00) */

@@ -1,4 +1,4 @@
-/* 삼도네 가계부 Rev2.0 — 시안 Rev0.2 디자인 그대로 (흰 카드 · 파랑 하나 · 숫자는 고정폭) */
+/* 삼도네 가계부 Rev2.1 — 시안 Rev0.2 디자인 그대로 (흰 카드 · 파랑 하나 · 숫자는 고정폭) */
 :root{color-scheme:light dark;
  --bg:light-dark(#f5f7fa,#0c0e11);--sf:light-dark(#fff,#15181d);--sunk:light-dark(#eef1f5,#1c2026);
  --ink:light-dark(#111418,#eef1f4);--mu:light-dark(#4f5864,#a6aeb8);--mu2:light-dark(#8a96a6,#6b7684);--line:light-dark(#dfe3e8,#2b3038);
@@ -142,3 +142,5 @@ tr.hl td{background:var(--acs)}
 .drop b.cti{justify-content:center;display:flex}
 .ct .cti,.ct .cti span{font-size:inherit;font-weight:inherit;color:inherit;text-align:left}
 .ln b.n,b.n{font-weight:700}
+/* Rev2.1 예상 잉여 줄 */
+.ln.fcl{border-top:1px solid var(--line);padding-top:8px}
